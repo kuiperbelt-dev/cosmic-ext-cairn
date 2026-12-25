@@ -1,6 +1,7 @@
 //! The history: a pane beside the keys, a drawer in a narrow window, and the two-line tape.
 
 use cairn_core::calc::pretty_exponent;
+use cairn_core::fit::short_date;
 use cairn_core::history::DayLabel;
 use cosmic::iced::core::text::Wrapping;
 use cosmic::iced::{Alignment, Length};
@@ -10,6 +11,11 @@ use cosmic::{Element, theme};
 use crate::app::{App, Message};
 use crate::fl;
 use crate::view::one_line;
+
+/// A result as the history writes it: a date in its short form, which leaves the expression room.
+fn written(result: &str) -> String {
+    short_date(result).unwrap_or_else(|| pretty_exponent(result))
+}
 
 fn day_heading(l: DayLabel) -> String {
     match l {
@@ -44,7 +50,7 @@ pub fn tape(app: &App) -> Element<'_, Message> {
                 row::with_capacity(2)
                     .spacing(sp.space_s)
                     .push(one_line(text::caption(e.expr.clone())).width(Length::Fill))
-                    .push(text::body(pretty_exponent(&e.result))),
+                    .push(text::body(written(&e.result))),
             )
             .padding(0)
             .width(Length::Fill)
@@ -125,7 +131,8 @@ pub fn list(app: &App, scrolls: bool) -> Element<'_, Message> {
                     ))
                     .push(widget::tooltip(
                         button::custom(
-                            text::title4(pretty_exponent(&e.result))
+                            text::title4(written(&e.result))
+                                .wrapping(Wrapping::WordOrGlyph)
                                 .width(Length::Fill)
                                 .align_x(Alignment::End),
                         )

@@ -1,3 +1,10 @@
+cosmic-ext-cairn (0.1.1) unstable; urgency=medium
+
+  * Narrow windows: long notepad lines wrap, and dates and long numbers stay
+    whole. The converter's line keeps the keyboard when the answer appears.
+
+ -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Sat, 26 Dec 2026 12:00:00 -0500
+
 cosmic-ext-cairn (0.1.0) unstable; urgency=medium
 
   * First version: Basic, Scientific, Programmer, Graphing, Converter and

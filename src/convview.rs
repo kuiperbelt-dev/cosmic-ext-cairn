@@ -11,6 +11,8 @@ use cosmic::{Element, theme};
 
 use crate::app::{App, Message, RatesState};
 use crate::fl;
+use crate::measure;
+use crate::named::alone;
 use crate::toastview::{self, Spot};
 use crate::view::error_text;
 
@@ -64,6 +66,8 @@ fn typed_line<'a>(app: &'a App, ctx: &Context, wide: bool) -> Element<'a, Messag
         .on_input(Message::ConvLine)
         .on_submit(|_| Message::ConvSubmit)
         .width(Length::Fill);
+    // Moves from the line to the column with the first answer, while someone types in it.
+    let input = alone(input);
     // Beside the field, or under it where the window is too narrow for both.
     let mut col = column::with_capacity(3).spacing(sp.space_xxs);
     let mut line = row::with_capacity(4)
@@ -162,7 +166,16 @@ fn cards<'a>(app: &'a App, ctx: &Context, wide: bool) -> Element<'a, Message> {
     let number: Element<'a, Message> = match state.result(ctx) {
         Some(Ok(v)) => row::with_capacity(2)
             .align_y(Alignment::Center)
-            .push(text::title2(v.number).width(Length::Fill))
+            .push(
+                container(measure::title(
+                    v.number,
+                    None,
+                    measure::Title::Two,
+                    cosmic::iced::advanced::text::Alignment::Left,
+                ))
+                .width(Length::Fill)
+                .height(Length::Fixed(measure::NUMBER_H)),
+            )
             .push(
                 button::icon(icon::from_name("edit-copy-symbolic"))
                     .on_press(Message::ConvCopy(v.copy))
@@ -295,4 +308,38 @@ pub fn view(app: &App) -> Element<'_, Message> {
     container(line.push(toastview::over(app, Spot::Readout, Vertical::Bottom, main)))
         .padding([0, sp.space_s, sp.space_s, sp.space_s])
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::Flags;
+    use crate::named::screen::Screen;
+    use cosmic::Application;
+    use cosmic::app::Core;
+
+    #[test]
+    fn the_typed_line_keeps_the_keyboard_when_an_answer_comes_and_goes() {
+        let home = tempfile::tempdir().unwrap();
+        // SAFETY: no other test of this crate reads these.
+        unsafe {
+            std::env::set_var("HOME", home.path());
+            std::env::set_var("XDG_CONFIG_HOME", home.path().join("config"));
+            std::env::set_var("XDG_DATA_HOME", home.path().join("data"));
+            std::env::set_var("XDG_CACHE_HOME", home.path().join("cache"));
+        }
+        let mut app = App::init(Core::default(), Flags).0;
+        app.change_settings(|s| s.mode = cairn_core::Mode::Converter);
+        for width in [380.0, 1000.0] {
+            app.width = width;
+            app.on_converter(Message::ConvLine(String::new()));
+            let mut screen = Screen::new(width, 800.0);
+            screen.show(app.view(), Some(&app.conv_id));
+            for line in ["5", "5 km in", "5 km in mi", ""] {
+                app.on_converter(Message::ConvLine(line.into()));
+                let has = screen.show(app.view(), None);
+                assert_eq!(has, Some(app.conv_id.clone()), "{width}, {line:?}");
+            }
+        }
+    }
 }

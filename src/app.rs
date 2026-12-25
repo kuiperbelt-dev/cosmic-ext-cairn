@@ -127,6 +127,8 @@ pub struct App {
     pub(crate) said: u64,
     /// Scroll offset and visible height of the notepad.
     pub(crate) pad_view: (f32, f32),
+    /// As last drawn: the width the notepad's text and results share, and the text's part, where its lines wrap.
+    pub(crate) pad_widths: std::cell::Cell<(f32, f32)>,
 }
 
 /// The modes in the order the tabs show them.
@@ -271,6 +273,7 @@ impl Application for App {
             notice: None,
             said: 0,
             pad_view: (0.0, 0.0),
+            pad_widths: std::cell::Cell::new((f32::INFINITY, f32::INFINITY)),
         };
         app.refresh_spans();
         app.sync_graph_params();

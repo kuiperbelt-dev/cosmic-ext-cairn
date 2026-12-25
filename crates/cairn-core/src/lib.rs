@@ -3,6 +3,7 @@
 
 pub mod calc;
 pub mod conv;
+pub mod fit;
 pub mod graph;
 pub mod graph_edit;
 pub mod graph_params;

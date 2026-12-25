@@ -57,7 +57,7 @@ impl App {
 
     /// Scrolls the notepad so the cursor's line is visible.
     pub(crate) fn follow_cursor(&self) -> Task<Message> {
-        let line = self.content.cursor().position.line as f32;
+        let line = padview::cursor_row(self) as f32;
         let (offset, height) = self.pad_view;
         let top = line * padview::LINE_H;
         let bottom = top + padview::LINE_H;

@@ -174,6 +174,9 @@ or card gives you.
 The history opens as a drawer from the side in a window under about 900 pixels wide (640 in Basic), and the sheet list
 under 700. Under 500 the menus fold into one button. The smallest window is 360 by 480.
 
+In a narrow window the notepad wraps long lines, and a date is written shorter, such as Tue, 23 Feb 2027. A number too
+long for the results column shows in scientific form; clicking it still copies every digit.
+
 ## Keyboard reference
 
 View, Keyboard shortcuts… (Ctrl+?) lists these in the app.

@@ -1,6 +1,7 @@
 //! What the window draws: header, calculator display and keys, history pane and dialogs.
 
 use cairn_core::calc::pretty_exponent;
+use cairn_core::fit::short_date;
 use cairn_core::keys;
 use cairn_core::layout::{keypad_size, top_height, widest_aspect};
 use cairn_core::{AngleChoice, Mode, NotationChoice};
@@ -15,7 +16,7 @@ use crate::app::{App, DIGIT_CHOICES, Dialog, MODES, Message};
 use crate::keymap::{self, MenuAction};
 use crate::toastview::{self, Spot};
 use crate::unsaved::DIALOG_PRIMARY;
-use crate::{convview, fl, graphpanel, histview, keypad, padview, progview};
+use crate::{convview, fl, graphpanel, histview, keypad, measure, padview, progview};
 
 /// A menu's width: wide enough for the longest label and its shortcut side by side.
 const MENU_W: u16 = 260;
@@ -495,11 +496,13 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
         Some(r) => pretty_exponent(&r.text),
         None => "0".to_string(),
     };
-    let result = text::title1(big)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .align_x(Alignment::End)
-        .align_y(Alignment::End);
+    let shorter = short_date(&big);
+    let result = measure::title(
+        big,
+        shorter,
+        measure::Title::One,
+        cosmic::iced::advanced::text::Alignment::Right,
+    );
     let note: String = match (&d.error, &d.normal) {
         (Some(e), _) => e.clone(),
         (None, Some(n)) => fl!("display-normal", value = n.clone()),
@@ -519,7 +522,8 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
     // An error takes the whole line.
     let mut values = Vec::with_capacity(3);
     if let Some(a) = d.ans.as_ref().filter(|_| d.error.is_none()) {
-        values.push(fl!("display-ans", value = a.clone()));
+        let a = short_date(a).unwrap_or_else(|| a.clone());
+        values.push(fl!("display-ans", value = a));
     }
     if let Some(date) = &d.rates_date {
         values.push(fl!("rates-from", date = date.clone()));

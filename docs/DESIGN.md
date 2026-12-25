@@ -41,6 +41,10 @@ shrink for it. Short windows also allow wider keys (2 times the height below 500
 between keys narrows with the room. The programmer's narrow keypad is six columns where it has the height and eight
 where it does not; the bits have a page of their own when they would leave keys under 30 high.
 
+Text that may not fit is measured with the shaper that draws it (`src/measure.rs`). The display and the converter's
+answer step down through the title sizes, a date taking its short form first. The notepad wraps its lines and gives each
+result the height of its line; `cairn-core::fit` decides the results column's width and each result's form.
+
 ## Parts
 
 - `calc-engine` parses and evaluates. Cairn hands it text and an option set and shows `Answer.text`.

@@ -1,5 +1,13 @@
 # Cairn changelog
 
+## 0.1.1 (2026-12-26)
+
+- In a narrow window the converter's line keeps the keyboard when the answer appears.
+- The notepad wraps a line that does not fit, and each result stays beside its line.
+- A date keeps its year in narrow windows: it is written shorter, such as Tue, 23 Feb 2027.
+- Long numbers are no longer cut off in the display, the history or the converter. Where the notepad has no room for
+  one, it shows in scientific form, with every digit under the sheet while the cursor is on its line.
+
 ## 0.1.0 (2026-12-25)
 
 - First version. A calculator with a keypad, a programmer mode, graphs, a converter and a notepad.
