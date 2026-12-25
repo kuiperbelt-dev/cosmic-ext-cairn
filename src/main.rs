@@ -1,0 +1,45 @@
+use cosmic::iced::Size;
+use cosmic_ext_cairn::app::{App, DEFAULT_SIZE, Flags};
+
+const USAGE: &str = "usage: cosmic-ext-cairn\n       cosmic-ext-cairn --version | --help";
+
+fn main() {
+    cosmic_ext_cairn::install_panic_hook();
+    let args: Vec<String> = match std::env::args_os()
+        .skip(1)
+        .map(|a| a.into_string())
+        .collect()
+    {
+        Ok(a) => a,
+        Err(_) => {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        }
+    };
+    match args.first().map(String::as_str) {
+        Some("--version" | "-V") => {
+            println!("cosmic-ext-cairn {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        Some("--help" | "-h") => {
+            println!("{USAGE}");
+            return;
+        }
+        Some(_) => {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        }
+        None => {}
+    }
+    let settings = cosmic::app::Settings::default()
+        .size(Size::new(DEFAULT_SIZE.0, DEFAULT_SIZE.1))
+        .size_limits(
+            cosmic::iced::Limits::NONE
+                .min_width(360.0)
+                .min_height(480.0),
+        );
+    if let Err(e) = cosmic::app::run_single_instance::<App>(settings, Flags) {
+        eprintln!("{} the window stopped: {e}", cosmic_ext_cairn::clock());
+        std::process::exit(1);
+    }
+}

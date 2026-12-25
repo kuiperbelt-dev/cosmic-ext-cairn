@@ -1,0 +1,21 @@
+Source: cosmic-ext-cairn
+Section: utils
+Priority: optional
+Maintainer: Preston Brown <7024735+prestonbrown@users.noreply.github.com>
+Build-Depends:
+    debhelper-compat (=13),
+    just (>= 1.13),
+    libxkbcommon-dev,
+    pkg-config,
+    rust-all,
+Standards-Version: 4.6.2
+Homepage: https://github.com/prestonbrown/cosmic-ext-cairn
+Rules-Requires-Root: no
+
+Package: cosmic-ext-cairn
+Architecture: amd64 arm64
+Depends: ${misc:Depends}, ${shlibs:Depends}, libwayland-client0, libxkbcommon0
+Description: Calculator for the COSMIC(TM) desktop
+ Cairn has a basic and a scientific calculator with a history list, a
+ programmer mode, graphs of functions of x, a unit and currency converter, and
+ a notepad where each line is worked out as you type.

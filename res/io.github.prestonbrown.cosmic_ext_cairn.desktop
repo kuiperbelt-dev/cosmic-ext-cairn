@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Cairn
+GenericName=Calculator
+Comment=Calculate with a keypad or a notepad of lines
+Keywords=calculator;math;calc;notepad;scientific;programmer;hex;graph;converter;units;currency;
+Exec=cosmic-ext-cairn
+Icon=io.github.prestonbrown.cosmic_ext_cairn
+Terminal=false
+Categories=Utility;Calculator;
+StartupNotify=true
+StartupWMClass=io.github.prestonbrown.cosmic_ext_cairn

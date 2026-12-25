@@ -1,0 +1,17 @@
+# Kitchen renovation
+// quotes from Dec 14, labor not final
+cabinets = $6,400
+countertop 38 sq ft at $85 per sq ft
+appliances 3 × $1,150
+labor 64 hours at $48/hour
+subtotal = sum
+contingency = 15% of subtotal
+total = subtotal + contingency
+deposit 30% of total
+
+faucet $240 − 15%
+counter 2.4 m in ft
+half of line 5
+work starts Jan 12 2027 + 6 weeks
+ask about the permit
+delivery 9:30 to 17:15

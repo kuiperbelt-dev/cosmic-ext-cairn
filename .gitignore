@@ -1,0 +1,11 @@
+/target
+/.worktrees
+/.cargo-vendor
+/.cargo
+/debian/.debhelper/
+/debian/*.substvars
+/debian/cosmic-ext-cairn/
+/debian/debhelper-build-stamp
+/debian/files
+/dist
+__pycache__/

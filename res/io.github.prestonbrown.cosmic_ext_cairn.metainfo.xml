@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component type="desktop-application">
+  <id>io.github.prestonbrown.cosmic_ext_cairn</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Cairn</name>
+  <summary>Calculator for the COSMIC™ desktop</summary>
+
+  <developer id="io.github.prestonbrown">
+    <name>Preston Brown</name>
+  </developer>
+
+  <description>
+    <p>
+      A calculator with a keypad, a programmer mode, graphs, a converter and a notepad where each line is worked out
+      as you type.
+    </p>
+    <ul>
+      <li>Basic and scientific modes with a history list</li>
+      <li>Programmer mode with four bases, 8 to 64 bit words and a clickable bit view</li>
+      <li>Graphs of up to eight functions, with roots, crossings and sliders</li>
+      <li>Unit and currency conversion, using European Central Bank rates</li>
+      <li>Notepad sheets with names, totals, line references, dates and time ranges</li>
+    </ul>
+  </description>
+
+  <url type="homepage">https://github.com/prestonbrown/cosmic-ext-cairn</url>
+  <url type="bugtracker">https://github.com/prestonbrown/cosmic-ext-cairn/issues</url>
+
+  <launchable type="desktop-id">io.github.prestonbrown.cosmic_ext_cairn.desktop</launchable>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Basic mode with the history</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/basic.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Scientific mode</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/scientific.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Programmer mode with the bit view</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/programmer.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Graphs of three functions</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/graphing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Converting currency</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/converter.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A notepad sheet with its results</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/cosmic-ext-cairn/main/docs/images/notepad.png</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <provides>
+    <binary>cosmic-ext-cairn</binary>
+  </provides>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-25">
+      <description>
+        <p>First version.</p>
+      </description>
+    </release>
+  </releases>
+</component>
