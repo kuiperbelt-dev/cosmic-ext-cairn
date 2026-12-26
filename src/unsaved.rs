@@ -96,7 +96,7 @@ impl App {
                     widget::text_input::focus(self.pad_id.clone())
                 }
                 Err(e) => {
-                    eprintln!("{} could not make a sheet: {:?}", crate::clock(), e.kind());
+                    say!("{} could not make a sheet: {:?}", crate::clock(), e.kind());
                     Task::none()
                 }
             },

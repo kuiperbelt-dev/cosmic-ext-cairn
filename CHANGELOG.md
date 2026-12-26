@@ -2,6 +2,7 @@
 
 ## 0.1.1 (2026-12-26)
 
+- Keeps running when its log cannot be written.
 - In a narrow window the converter's line keeps the keyboard when the answer appears.
 - The notepad wraps a line that does not fit, and each result stays beside its line.
 - A date keeps its year in narrow windows: it is written shorter, such as Tue, 23 Feb 2027.

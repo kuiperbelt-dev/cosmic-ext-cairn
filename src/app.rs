@@ -173,7 +173,7 @@ impl Application for App {
         // Before anything is read: what an earlier run deleted and never finished deleting comes back.
         let recovered = undo::recover(&paths);
         for kind in recovered.failed {
-            eprintln!(
+            say!(
                 "{} could not put a deleted item back: {kind:?}",
                 crate::clock()
             );
@@ -278,7 +278,7 @@ impl Application for App {
         app.refresh_spans();
         app.sync_graph_params();
         app.check_graph();
-        eprintln!("{} started in {:?} mode", crate::clock(), settings.mode);
+        say!("{} started in {:?} mode", crate::clock(), settings.mode);
         // The window does not exist yet: focus the entry once it does.
         let focus = Task::future(async {
             tokio::time::sleep(Duration::from_millis(150)).await;
@@ -463,7 +463,7 @@ impl App {
 
     pub(crate) fn save_settings(&self) {
         if let Err(e) = store::save_settings(&self.paths, self.calc.settings()) {
-            eprintln!("{} could not save settings: {:?}", crate::clock(), e.kind());
+            say!("{} could not save settings: {:?}", crate::clock(), e.kind());
         }
     }
 
@@ -471,7 +471,7 @@ impl App {
     pub(crate) fn save_history(&self) -> bool {
         store::save_history(&self.paths, &self.calc.history)
             .inspect_err(|e| {
-                eprintln!("{} could not save history: {:?}", crate::clock(), e.kind());
+                say!("{} could not save history: {:?}", crate::clock(), e.kind());
             })
             .is_ok()
     }
@@ -799,6 +799,6 @@ pub(crate) fn open_url(url: &str) {
         Ok(mut child) => {
             std::thread::spawn(move || child.wait());
         }
-        Err(e) => eprintln!("{} could not open the link: {:?}", crate::clock(), e.kind()),
+        Err(e) => say!("{} could not open the link: {:?}", crate::clock(), e.kind()),
     }
 }

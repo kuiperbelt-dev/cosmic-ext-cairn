@@ -1,6 +1,8 @@
 //! The logic of Cairn without any UI type: keypad actions, the calculator line, history, settings,
 //! notepad sheets and where they are stored.
 
+#![cfg_attr(not(test), warn(clippy::print_stderr, clippy::print_stdout))]
+
 pub mod calc;
 pub mod conv;
 pub mod fit;

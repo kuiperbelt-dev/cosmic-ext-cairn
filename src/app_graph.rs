@@ -30,7 +30,7 @@ impl App {
                 }
             }
             Message::GraphPicked(kind, x, y) => {
-                eprintln!("{} picked {kind} at x={x:.6} y={y:.6}", crate::clock());
+                say!("{} picked {kind} at x={x:.6} y={y:.6}", crate::clock());
             }
             Message::GraphPan(dx, dy) => {
                 self.graph_edit.view_moved();
@@ -66,7 +66,7 @@ impl App {
             }
             Err(e) => {
                 self.graph_save_failed = true;
-                eprintln!(
+                say!(
                     "{} could not save the graph: {:?}",
                     crate::clock(),
                     e.kind()

@@ -54,12 +54,12 @@ pub fn refresh_blocking(
     };
     match outcome {
         rates::Outcome::Updated(r) => {
-            eprintln!("{} rates updated to {}", crate::clock(), r.date());
+            say!("{} rates updated to {}", crate::clock(), r.date());
             Ok(Some(r))
         }
         rates::Outcome::NotDue => Ok(None),
         rates::Outcome::Failed(why) => {
-            eprintln!("{} rates not updated: {why}", crate::clock());
+            say!("{} rates not updated: {why}", crate::clock());
             Err(Failed)
         }
     }

@@ -34,7 +34,7 @@ impl App {
             }
             Err(e) => {
                 self.pad_save_failed = true;
-                eprintln!(
+                say!(
                     "{} could not save the notepad: {:?}",
                     crate::clock(),
                     e.kind()
@@ -104,7 +104,7 @@ impl App {
             }
             Err(SheetError::Io(e)) => {
                 self.dialog = None;
-                eprintln!("{} could not rename: {:?}", crate::clock(), e.kind());
+                say!("{} could not rename: {:?}", crate::clock(), e.kind());
             }
         }
     }
@@ -113,12 +113,12 @@ impl App {
 /// The sheets folder ready to use: the first version's single sheet moved in, a sheet to open chosen or made.
 pub(crate) fn open_sheets(paths: &Paths, settings: &Settings) -> (String, Vec<SheetInfo>) {
     match sheets::migrate(&paths.legacy_notepad_file(), &paths.sheets, "Notepad") {
-        Ok(Some(name)) => eprintln!(
+        Ok(Some(name)) => say!(
             "{} moved the first sheet into the sheets folder as {name:?}",
             crate::clock()
         ),
         Ok(None) => {}
-        Err(e) => eprintln!(
+        Err(e) => say!(
             "{} could not move the first sheet: {:?}",
             crate::clock(),
             e.kind()

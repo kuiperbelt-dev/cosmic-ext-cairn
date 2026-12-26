@@ -1,3 +1,8 @@
+#![cfg_attr(not(test), warn(clippy::print_stderr, clippy::print_stdout))]
+
+#[macro_use]
+mod say;
+
 use cosmic::iced::Size;
 use cosmic_ext_cairn::app::{App, DEFAULT_SIZE, Flags};
 
@@ -12,21 +17,21 @@ fn main() {
     {
         Ok(a) => a,
         Err(_) => {
-            eprintln!("{USAGE}");
+            say!("{USAGE}");
             std::process::exit(2);
         }
     };
     match args.first().map(String::as_str) {
         Some("--version" | "-V") => {
-            println!("cosmic-ext-cairn {}", env!("CARGO_PKG_VERSION"));
+            answer!("cosmic-ext-cairn {}", env!("CARGO_PKG_VERSION"));
             return;
         }
         Some("--help" | "-h") => {
-            println!("{USAGE}");
+            answer!("{USAGE}");
             return;
         }
         Some(_) => {
-            eprintln!("{USAGE}");
+            say!("{USAGE}");
             std::process::exit(2);
         }
         None => {}
@@ -39,7 +44,7 @@ fn main() {
                 .min_height(480.0),
         );
     if let Err(e) = cosmic::app::run_single_instance::<App>(settings, Flags) {
-        eprintln!("{} the window stopped: {e}", cosmic_ext_cairn::clock());
+        say!("{} the window stopped: {e}", cosmic_ext_cairn::clock());
         std::process::exit(1);
     }
 }

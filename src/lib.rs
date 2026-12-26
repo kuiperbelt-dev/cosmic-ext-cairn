@@ -1,5 +1,9 @@
 //! Cairn: a calculator for the COSMIC desktop. The math is in `calc-engine`, the logic in `cairn-core`.
 
+#![cfg_attr(not(test), warn(clippy::print_stderr, clippy::print_stdout))]
+
+#[macro_use]
+mod say;
 pub mod app;
 mod app_graph;
 mod app_modes;
@@ -71,8 +75,8 @@ pub fn leave() -> ! {
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
         match info.location() {
-            Some(l) => eprintln!("{} panic at {}:{}", clock(), l.file(), l.line()),
-            None => eprintln!("{} panic at an unknown place", clock()),
+            Some(l) => say!("{} panic at {}:{}", clock(), l.file(), l.line()),
+            None => say!("{} panic at an unknown place", clock()),
         };
     }));
 }

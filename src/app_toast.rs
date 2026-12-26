@@ -171,7 +171,7 @@ impl App {
         let ticket = match undo::delete_sheet(&self.paths, &name, pinned) {
             Ok(t) => t,
             Err(e) => {
-                eprintln!("{} could not delete: {:?}", crate::clock(), e.kind());
+                say!("{} could not delete: {:?}", crate::clock(), e.kind());
                 return self.say(Notice::Info);
             }
         };
@@ -203,7 +203,7 @@ impl App {
                 self.say(Notice::Undo { ticket, made: None })
             }
             Err(e) => {
-                eprintln!(
+                say!(
                     "{} could not clear the history: {:?}",
                     crate::clock(),
                     e.kind()
@@ -230,7 +230,7 @@ impl App {
                 self.say(Notice::Undo { ticket, made: None })
             }
             Err(e) => {
-                eprintln!("{} could not remove: {:?}", crate::clock(), e.kind());
+                say!("{} could not remove: {:?}", crate::clock(), e.kind());
                 self.say(Notice::Info)
             }
         }
@@ -270,7 +270,7 @@ impl App {
                 }
             }
             Err(e) => {
-                eprintln!("{} could not undo: {:?}", crate::clock(), e.kind());
+                say!("{} could not undo: {:?}", crate::clock(), e.kind());
                 return Task::none();
             }
         }
@@ -306,7 +306,7 @@ impl App {
                 self.go(Then::OpenSheet(name))
             }
             Err(e) => {
-                eprintln!("{} could not undo: {:?}", crate::clock(), e.kind());
+                say!("{} could not undo: {:?}", crate::clock(), e.kind());
                 Task::none()
             }
         }
