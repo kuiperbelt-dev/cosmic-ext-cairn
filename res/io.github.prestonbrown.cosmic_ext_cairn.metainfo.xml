@@ -6,7 +6,7 @@
   <project_license>GPL-3.0-or-later</project_license>
 
   <name>Cairn</name>
-  <summary>Calculator for the COSMIC™ desktop</summary>
+  <summary>A step up from a basic calculator</summary>
 
   <developer id="io.github.prestonbrown">
     <name>Preston Brown</name>
@@ -14,8 +14,8 @@
 
   <description>
     <p>
-      A calculator with a keypad, a programmer mode, graphs, a converter and a notepad where each line is worked out
-      as you type.
+      A step up from your super basic calculator. Work out a budget or a recipe line by line,
+      and change a number later without starting over. Graph a function if that's what you need.
     </p>
     <ul>
       <li>Basic and scientific modes with a history list</li>
@@ -69,6 +69,7 @@
   </supports>
 
   <provides>
+    <id>com.system76.CosmicApplication</id>
     <binary>cosmic-ext-cairn</binary>
   </provides>
 
