@@ -1,6 +1,6 @@
 # Cairn changelog
 
-## 0.1.1 (2026-12-26)
+## 0.1.1 (2026-12-25)
 
 - Keeps running when its log cannot be written.
 - In a narrow window the converter's line keeps the keyboard when the answer appears.
