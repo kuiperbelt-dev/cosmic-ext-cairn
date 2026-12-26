@@ -1,5 +1,9 @@
 # Cairn changelog
 
+## 0.1.2 (2026-12-26)
+
+- Double-clicking an entry in a menu no longer closes the app.
+
 ## 0.1.1 (2026-12-25)
 
 - Keeps running when its log cannot be written.
