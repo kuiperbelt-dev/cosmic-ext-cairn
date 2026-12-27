@@ -1,5 +1,11 @@
 # Cairn changelog
 
+## 0.1.3 (2026-12-27)
+
+- Right answers when a term multiplied or divided by a percentage is added: 10 + 200/50% is 410.
+- Dividing by an amount with a unit works: 60 km / 2 hours is 30 km / hour.
+- The letter x multiplies: 5% x 1000, 3x4, 5 ft x 3 ft.
+
 ## 0.1.2 (2026-12-26)
 
 - Double-clicking an entry in a menu no longer closes the app.
