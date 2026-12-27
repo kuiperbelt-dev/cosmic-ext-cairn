@@ -150,7 +150,6 @@ These crates are GPL-3.0-only: cosmic-client-toolkit 0.2.0, cosmic-protocols 0.2
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | [27480f391bd9](#text-27480f391bd9), [b420d8add23b](#text-b420d8add23b) |
 | gethostname | 1.1.0 | Apache-2.0 | [954f335b8baf](#text-954f335b8baf) |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | [e7330bf53074](#text-e7330bf53074), [73af2019a565](#text-73af2019a565) |
-| getrandom | 0.4.3 | MIT OR Apache-2.0 | [e7330bf53074](#text-e7330bf53074), [94b1870d380c](#text-94b1870d380c) |
 | gettext-rs | 0.8.0 | MIT | [50b29227ca6c](#text-50b29227ca6c) |
 | gettext-sys | 0.27.1 | MIT | [50b29227ca6c](#text-50b29227ca6c) |
 | gif | 0.13.3 | MIT OR Apache-2.0 | [954f335b8baf](#text-954f335b8baf), [1b6f7ab81ae2](#text-1b6f7ab81ae2) |
@@ -12112,40 +12111,6 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-<a id="text-94b1870d380c"></a>
-### Text 94b1870d380c
-
-Used by: getrandom 0.4.3
-
-```text
-Copyright (c) 2018-2026 The rust-random Project Developers
-Copyright (c) 2014 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
 <a id="text-954f335b8baf"></a>
 ### Text 954f335b8baf
 
@@ -18225,7 +18190,7 @@ DEALINGS IN THE SOFTWARE.
 <a id="text-e7330bf53074"></a>
 ### Text e7330bf53074
 
-Used by: getrandom 0.3.4, getrandom 0.4.3
+Used by: getrandom 0.3.4
 
 ```text
 Apache License
