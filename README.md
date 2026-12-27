@@ -1,97 +1,109 @@
+<img src="https://kuiperbelt.dev/img/app-cairn.svg" alt="" width="96" align="right">
+
 # Cairn
 
-A calculator for the COSMIC desktop. It has a keypad, a programmer mode, graphs, a unit and currency converter and a
-notepad where each line is worked out as you type.
+A step up from your super basic calculator. Work out a budget or a recipe line by line, and change a number later without starting over. Graph a function if that's what you need.
 
-![Cairn in Basic mode](docs/images/basic.png)
+[Manual](docs/MANUAL.md) · [kuiperbelt.dev/cairn](https://kuiperbelt.dev/cairn/) · [What's new](CHANGELOG.md)
 
-## What it does
+![A notepad sheet with a result at the right of each line](docs/images/notepad.png)
 
-- Basic and Scientific: a keypad, a line you can type into and a history.
-- Programmer: hexadecimal, decimal, octal and binary at once, word sizes of 8 to 64 bits, bit operations.
-- Graphing: up to eight functions of x with pan, zoom, roots, crossings and sliders.
-- Converter: length, currency, area, data, energy, fuel economy, mass, pressure, speed, temperature, time, volume
-  and angle.
-- Notepad: sheets of text with names, totals, line references, percent, dates and time ranges.
-
-The [manual](docs/MANUAL.md) describes each mode.
+There's a normal keypad too, a scientific one, a programmer mode with hexadecimal and binary, and a converter for units and currencies.
 
 ## Install
 
-Download the `.deb` from the [releases page](https://github.com/prestonbrown/cosmic-ext-cairn/releases) and install it:
+Add my package source once, and you get updates with the rest of your system:
+
+```sh
+curl -LO https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
+sudo apt install ./kuiperbelt-archive.deb
+sudo apt update
+sudo apt install cosmic-ext-cairn
+```
+
+After that all my apps are in COSMIC Store too.
+
+If you'd rather not add it, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/releases), open a terminal in the folder it's in, and run:
 
 ```sh
 sudo apt install ./cosmic-ext-cairn_*_amd64.deb
 ```
 
-The package is built on Ubuntu 24.04 for 64-bit Intel and AMD processors. `sudo apt remove cosmic-ext-cairn` removes it.
+It's for Pop!_OS, Ubuntu 24.04 or newer, and Debian 13, on 64-bit Intel and AMD processors. Cairn is made for COSMIC.
 
-### From source
+## First steps
 
-Building needs a current stable Rust, `just`, `pkg-config` and the libxkbcommon and Wayland development files. Cargo
-fetches the math library, [calc-engine](https://github.com/prestonbrown/calc-engine), with the other dependencies.
+Press Ctrl+6 for the notepad and type a line. The answer shows at the right.
+
+```
+cabinets = $6400
+labor 64 hours at $48/hour
+subtotal = sum
+contingency = 15% of subtotal
+total = subtotal + contingency
+```
+
+Words around the numbers are fine, and a name you give a line works on the lines below it. The keypad takes units and percent as well: `5 mi to km`, `80 + 15%`.
+
+| Key | Does |
+|---|---|
+| Ctrl+1 to Ctrl+6 | Basic, Scientific, Programmer, Graphing, Converter, Notepad |
+| Ctrl+C | Copy the result |
+| Ctrl+N | New sheet, or a new function in Graphing |
+| Ctrl+H | History |
+| Ctrl+? | All keys |
+
+## Known limits
+
+- Sheets are always in `Documents/Calculator`.
+- Programmer mode works with whole numbers of up to 64 bits.
+- A graph takes up to eight functions of x. Roots and extrema are not found for functions with units, percent or dates.
+- Exchange rates are the European Central Bank's, not what your bank gives you.
+- English only.
+
+## Privacy and files
+
+Cairn doesn't collect anything. It downloads the exchange rates from the European Central Bank at most once a day, and nothing you type goes along. Start it with `CAIRN_OFFLINE=1` to stop even that.
+
+| Where | What |
+|---|---|
+| `~/Documents/Calculator/` | Your sheets, one text file each |
+| `~/.config/cairn/` | Settings and graphs |
+| `~/.local/share/cairn/` | History and exchange rates |
+
+## Build it yourself
+
+You need a current stable [Rust](https://rustup.rs) and these packages:
 
 ```sh
+sudo apt install build-essential just pkg-config libxkbcommon-dev libwayland-dev
+git clone https://github.com/kuiperbelt-dev/cosmic-ext-cairn
+cd cosmic-ext-cairn
 just build-release
 sudo just install
 ```
 
-`sudo just uninstall` removes it.
+`tools/build-deb.sh` makes the `.deb`. Run it on Ubuntu 24.04 with Rust installed; it gets the rest with `apt`.
 
-## Keys
-
-Ctrl+1 to Ctrl+6 pick the mode, Enter evaluates, Ctrl+C copies the result and Ctrl+? lists every shortcut. The
-[manual](docs/MANUAL.md#keyboard-reference) has the full table.
-
-## Where data is stored
-
-| Path | Holds |
-|---|---|
-| `~/.config/cairn/settings.json` | the mode, options, memory, open and pinned sheets |
-| `~/.config/cairn/graph.json` | the graphed functions and the view |
-| `~/.local/share/cairn/history.json` | the newest 500 results |
-| `~/.local/share/cairn/rates.xml`, `rates.json` | the exchange rates and when they were downloaded |
-| `~/Documents/Calculator/` | notepad sheets, one text file each |
-
-## What it connects to
-
-One address, `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`, for the European Central Bank's
-exchange rates: at most once a day, and when you press **Update now**. Nothing you type is sent. Set
-`CAIRN_OFFLINE=1` to stop all downloads.
-
-## Known limits
-
-- English only.
-- Notepad sheets are always in `Documents/Calculator`.
-- Graphs have no pinch zoom. Roots and extrema are not found for functions that use units, percent or dates.
-- Programmer mode works on whole numbers of up to 64 bits.
-
-## Building and testing
-
-```sh
-cargo build --release
-cargo test --workspace
-tools/e2e.sh        # clicks and keys in a virtual desktop; needs vdesk and wl-paste
-```
-
-`vdesk`, a virtual desktop helper, is not part of this repository; without it the scripts in `tools/` that open a
-window stop at once. `cargo test` needs none of it.
-
-### Working on the engine too
-
-To build against a local checkout of calc-engine, put this in a `.cargo/config.toml` in the folder above both
-checkouts. `just package` removes the one inside this repository, so do not put it there.
+The math is in a library of its own, [calc-engine](https://github.com/kuiperbelt-dev/calc-engine). To change both at once, put this in a `.cargo/config.toml` in the folder that holds both checkouts:
 
 ```toml
 [patch."https://github.com/prestonbrown/calc-engine"]
 calc-engine = { path = "calc-engine/crates/calc-engine" }
 ```
 
-Cargo then rewrites `Cargo.lock`, and `--locked` builds fail. Commit neither the patch nor that change.
+Cargo then rewrites `Cargo.lock`. Don't commit that change.
+
+## Feedback and contributing
+
+My apps don't phone home, so I only know what you tell me. What broke, what's missing, what gets on your nerves? [Send feedback](https://kuiperbelt.dev/feedback/) or open an [issue](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/issues). Tell me if you like something, too.
+
+If you like to tinker, it's all here. Take Cairn apart, build your own version, send me a pull request. [docs/DESIGN.md](docs/DESIGN.md) explains how it works inside.
 
 ## License
 
-GPL-3.0-or-later. The libraries Cairn is built from are listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md);
-three of them are GPL-3.0-only, so the built program is distributed under GPL-3.0.
+[GPL-3.0-or-later](LICENSE). The package includes some GPL-3.0-only code from COSMIC, so the package as a whole is GPL-3.0. [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) lists everything built into it.
 
-COSMIC is a trademark of System76, Inc.; this is an independent project.
+COSMIC is a trademark of System76, Inc. Cairn is an independent project and is not affiliated with or endorsed by System76.
+
+This project was written with substantial help from AI coding tools, and reviewed and tested by a human.
