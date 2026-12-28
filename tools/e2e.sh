@@ -269,7 +269,7 @@ click $SIDE_PIN $SIDE_Y; settle
 eventually 8 "pinning is saved" is_setting pinned "['Lisbon trip']"
 shot "$SHOT_DIR/sheets-$THEME.png"
 # Pinned sheets come first: Lisbon trip, then Notepad. Open Notepad again.
-click 100 217; settle
+click 100 257; settle
 eventually 8 "clicking a sheet in the list opens it" is_setting sheet Notepad
 click $SIDE_REN $SIDE_Y; sleep 1; vi "chord ctrl+a"; typ "Lisbon trip"; keys Return; settle
 check "renaming onto a taken name is refused" test -e "$DOCS/Notepad.txt"
@@ -289,7 +289,7 @@ eventually 8 "the sheet is deleted again" test ! -e "$DOCS/Notepad.txt"
 kill -9 "$(app_pid)"; wait "$APP_PID" 2> /dev/null
 app_start "$WORK/app-killed.log"; sleep 3
 eventually 8 "after a kill the deleted sheet is back" is_pad "$NOTEPAD_TEXT"
-click 100 217; settle
+click 100 257; settle
 eventually 8 "it opens from the list" is_setting sheet Notepad
 # Closing the window finishes the delete.
 click $SIDE_DEL $SIDE_Y; settle

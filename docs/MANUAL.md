@@ -110,7 +110,7 @@ Each line is worked out as you type, and its result shows at the right. Click a 
 
 ### Sheets
 
-The list at the left holds your sheets. **+ New** in the header or Ctrl+N makes one. Right-click a sheet, or use the
+The list at the left holds your sheets. **+ New** at the top of the list or Ctrl+N makes one. Right-click a sheet, or use the
 buttons under the list, to pin, rename or delete it. **Undo** in the message that follows brings a deleted sheet back
 for a few seconds.
 

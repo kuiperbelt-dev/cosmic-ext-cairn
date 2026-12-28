@@ -1,5 +1,9 @@
 # Cairn changelog
 
+## 0.1.5 (2026-12-28)
+
+- **+ New** is at the top of the list now.
+
 ## 0.1.4 (2026-12-28)
 
 - Dates are written in your desktop's order: "December 25, 2026" or "25 December 2026".

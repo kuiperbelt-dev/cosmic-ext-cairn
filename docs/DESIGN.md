@@ -24,7 +24,7 @@ Cairn is a calculator for the COSMIC desktop. This file says how the code is arr
   dots (solid: roots and crossings, ring: extrema); pointing at one reads it, clicking pins the reading, the
   "Roots and crossings" switch hides them. The x and y fields type the visible range; Fit frames the curves in y,
   Reset shows the origin. A typed range gives the axes separate scales (`View::yscale`, 1 unless typed or fitted).
-- **Notepad**: sheets of text, listed at the left (search, pinned, recent). Each line is worked out by the engine; results sit in a right column level with their
+- **Notepad**: sheets of text, listed at the left under **+ New** (search, pinned, recent). Each line is worked out by the engine; results sit in a right column level with their
   lines. Names, `sum`, `above`, `line N` and percent forms are the engine's rules.
 
 ## Layout

@@ -5,7 +5,7 @@ use chrono::TimeZone;
 use cosmic::iced::Length;
 use cosmic::widget::{self, button, column, container, icon, menu, row, text};
 use cosmic::{Element, theme};
-use cosmic_ext_parts::sidebar;
+use cosmic_ext_parts::{list_head, sidebar};
 
 use crate::app::{App, Message, SHEET_SEARCH};
 use crate::keymap::MenuAction;
@@ -93,7 +93,8 @@ fn fit_middle(name: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
     cut(keep)
 }
 
-/// The list as a sidebar beside the text, or, in a drawer, as rows that scroll with it.
+/// The list as a sidebar beside the text under its title, or, in a drawer, as rows that scroll with it. The drawer
+/// has a title of its own, so its first row is the New button alone.
 pub fn view(app: &App, in_drawer: bool) -> Element<'_, Message> {
     let sp = theme::spacing();
     let current = app.calc.settings().sheet.as_str();
@@ -151,11 +152,20 @@ pub fn view(app: &App, in_drawer: bool) -> Element<'_, Message> {
                 .on_press(Message::DeleteSheet)
                 .tooltip(fl!("sheet-delete")),
         );
+    let new = list_head::new_button(fl!("new"), Some(Message::SheetNew));
     if in_drawer {
+        rows.insert(0, list_head::view("", Some(new)));
         return column::with_children(rows)
             .spacing(sp.space_xxs)
             .push(actions)
             .into();
     }
-    sidebar::panel(rows, Some(actions.into()), Length::Fixed(WIDTH), false)
+    let head = container(list_head::view(fl!("sheets"), Some(new))).padding([0, 0, 0, sp.space_s]);
+    sidebar::panel_under(
+        Some(head.into()),
+        rows,
+        Some(actions.into()),
+        Length::Fixed(WIDTH),
+        false,
+    )
 }

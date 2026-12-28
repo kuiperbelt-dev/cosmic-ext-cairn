@@ -130,14 +130,6 @@ fn folded_menu<'a>(
 }
 
 pub fn header_end(app: &App) -> Vec<Element<'_, Message>> {
-    if app.mode() == Mode::Notepad {
-        return vec![
-            button::standard(fl!("new"))
-                .leading_icon(icon::from_name("list-add-symbolic").size(16))
-                .on_press(Message::SheetNew)
-                .into(),
-        ];
-    }
     if !app.is_calculator() {
         return Vec::new();
     }
