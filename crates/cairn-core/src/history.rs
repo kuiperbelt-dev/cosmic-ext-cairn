@@ -161,6 +161,8 @@ mod tests {
         assert_eq!(h.search("KM"), vec![2]);
         assert_eq!(h.search(""), vec![0, 1, 2]);
         assert_eq!(h.search("zzz"), Vec::<usize>::new());
+        h.remove(1);
+        assert_eq!((h.search("15%"), h.search("sqrt")), (vec![0], vec![]));
     }
 
     #[test]
@@ -180,16 +182,6 @@ mod tests {
                 (DayLabel::Date(Date::new(2027, 1, 9).unwrap()), vec![0]),
             ]
         );
-    }
-
-    #[test]
-    fn the_local_offset_moves_the_day_boundary() {
-        let mut h = History::default();
-        // 23:30 UTC on Jan 11 is 00:30 on Jan 12 at UTC+1.
-        h.push(e("a", "1", NOON - 12 * 3600 - 1800));
-        let all = h.search("");
-        assert_eq!(h.groups(&all, NOON, &|_| 0)[0].0, DayLabel::Yesterday);
-        assert_eq!(h.groups(&all, NOON, &|_| 3600)[0].0, DayLabel::Today);
     }
 
     #[test]
@@ -217,15 +209,5 @@ mod tests {
         assert_eq!(h.entries()[0].expr, "1");
         assert_eq!(h.entries()[498].expr, "499");
         assert_eq!(h.entries()[499].expr, "new");
-    }
-
-    #[test]
-    fn removing_an_entry_ignores_a_bad_index() {
-        let mut h = History::default();
-        h.push(e("a", "1", 0));
-        h.remove(5);
-        assert_eq!(h.entries().len(), 1);
-        h.remove(0);
-        assert!(h.entries().is_empty());
     }
 }

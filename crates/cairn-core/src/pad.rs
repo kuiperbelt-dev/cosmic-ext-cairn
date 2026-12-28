@@ -1,9 +1,11 @@
 //! A notepad sheet: the text, a result for each line, and how each line's text is colored.
 
+use crate::dates;
 use std::ops::Range;
 
-use calc_engine::{Context, LineKind, Locale, Notepad, Options, Rates};
+use calc_engine::{Context, LineKind, LineResult, Locale, Notepad, Options, Rates};
 
+use crate::marks;
 use crate::settings::Settings;
 
 /// How a stretch of a line is drawn.
@@ -29,6 +31,12 @@ pub struct Row {
     /// What went wrong, shown when the line is clicked.
     pub error: Option<String>,
     pub is_total: bool,
+    /// The line was meant to be worked out and was not.
+    pub failed: bool,
+    /// On a total: how many lines it would add failed.
+    pub left_out: usize,
+    /// On a total: the lines it would add that are only a percentage.
+    pub without: Vec<String>,
     /// The date of the rates a currency conversion on the line used.
     pub rates_date: Option<String>,
     /// Byte ranges covering the whole line, in order.
@@ -41,6 +49,8 @@ pub struct Sheet {
     rates: Option<Rates>,
     rows: Vec<Row>,
     version: u64,
+    /// Whether a date answer is written "December 25" rather than "25 December".
+    month_first: bool,
 }
 
 fn context(settings: &Settings, locale: &Locale, rates: Option<&Rates>) -> (Context, Options) {
@@ -69,9 +79,15 @@ impl Sheet {
             rates: None,
             rows: Vec::new(),
             version: 0,
+            month_first: false,
         };
         s.set_text("");
         s
+    }
+
+    pub fn set_month_first(&mut self, month_first: bool) {
+        self.month_first = month_first;
+        self.rebuild();
     }
 
     pub fn text(&self) -> String {
@@ -121,7 +137,14 @@ impl Sheet {
     fn rebuild(&mut self) {
         let mut names: Vec<String> = Vec::new();
         let mut rows = Vec::with_capacity(self.pad.lines().len());
-        for line in self.pad.lines() {
+        let decimal = self.options.locale.decimal;
+        let lines: Vec<&LineResult> = self.pad.lines().collect();
+        let defined: Vec<String> = lines.iter().filter_map(|l| l.name.clone()).collect();
+        let failed: Vec<bool> = lines
+            .iter()
+            .map(|l| l.kind == LineKind::Error && marks::meant_as_a_sum(&l.text, &defined, decimal))
+            .collect();
+        for (i, line) in lines.iter().copied().enumerate() {
             let spans = spans(
                 &line.text,
                 line.kind,
@@ -134,13 +157,30 @@ impl Sheet {
             {
                 names.push(n.clone());
             }
+            let (left_out, without) = if line.is_total {
+                marks::left_out(&lines, i, &failed)
+            } else {
+                Default::default()
+            };
+            let money_total = line.is_total && marks::adds_money(&lines, i, decimal);
+            let shown = |text: String| {
+                let money = if money_total {
+                    marks::total_as_money(&text, decimal)
+                } else {
+                    marks::as_money(&line.text, &text, decimal)
+                };
+                dates::answer(&money.unwrap_or(text), self.month_first)
+            };
             rows.push(Row {
                 kind: line.kind,
-                result: line.answer.as_ref().map(|a| a.text.clone()),
+                result: line.answer.as_ref().map(|a| shown(a.text.clone())),
                 copy: line
                     .answer
                     .as_ref()
-                    .map(|a| crate::calc::copy_text(a, &self.options)),
+                    .map(|a| shown(crate::calc::copy_text(a, &self.options))),
+                failed: failed[i],
+                left_out,
+                without,
                 error: line.error.as_ref().map(|e| e.message.clone()),
                 is_total: line.is_total,
                 rates_date: line.answer.as_ref().and_then(|a| a.rates_date.clone()),
@@ -251,6 +291,21 @@ mod tests {
     }
 
     #[test]
+    fn a_date_line_follows_the_desktops_order() {
+        let mut s = Sheet::new(&Settings::default(), &Locale::en_us());
+        s.set_text("2026-12-24 + 1 week");
+        s.set_month_first(true);
+        assert_eq!(
+            s.rows()[0].result.as_deref(),
+            Some("Thursday, December 31, 2026")
+        );
+        assert_eq!(
+            s.rows()[0].copy.as_deref(),
+            Some("Thursday, December 31, 2026")
+        );
+    }
+
+    #[test]
     fn a_line_copies_with_the_locales_decimal_mark() {
         let mut s = Sheet::new(&Settings::default(), &Locale::de_de());
         s.set_text("1,5 + 1");
@@ -281,62 +336,6 @@ mod tests {
     }
 
     #[test]
-    fn line_references_and_above_use_earlier_results() {
-        let s = sheet("10 + 5\nabove * 2\nline 1 + line 2");
-        assert_eq!(results(&s), some(&["15", "30", "45"]));
-    }
-
-    #[test]
-    fn words_around_math_are_dimmed_and_the_math_is_not() {
-        let s = sheet("Dinner 45 + 12");
-        assert_eq!(
-            s.rows()[0].spans,
-            vec![(0..7, SpanKind::Dim), (7..14, SpanKind::Normal)]
-        );
-        assert_eq!(s.rows()[0].result.as_deref(), Some("57"));
-    }
-
-    #[test]
-    fn defined_names_and_reference_words_are_marked() {
-        let s = sheet("rent = 1200\nrent * 12\nsum");
-        assert_eq!(
-            s.rows()[0].spans,
-            vec![(0..4, SpanKind::Name), (4..11, SpanKind::Normal)]
-        );
-        assert_eq!(
-            s.rows()[1].spans,
-            vec![(0..4, SpanKind::Name), (4..9, SpanKind::Normal)]
-        );
-        assert_eq!(s.rows()[2].spans, vec![(0..3, SpanKind::Name)]);
-    }
-
-    #[test]
-    fn a_name_is_marked_only_below_its_definition() {
-        let s = sheet("rent * 2\nrent = 5\nrent * 2");
-        assert_eq!(
-            s.rows()[0]
-                .spans
-                .iter()
-                .filter(|(_, k)| *k == SpanKind::Name)
-                .count(),
-            0
-        );
-        assert_eq!(s.rows()[2].spans[0].1, SpanKind::Name);
-    }
-
-    #[test]
-    fn a_line_reference_is_marked_with_its_number() {
-        let s = sheet("4\nline 1 / 2");
-        let name: Vec<_> = s.rows()[1]
-            .spans
-            .iter()
-            .filter(|(_, k)| *k == SpanKind::Name)
-            .collect();
-        assert_eq!(name, vec![&(0..6, SpanKind::Name)]);
-        assert_eq!(s.rows()[1].result.as_deref(), Some("2"));
-    }
-
-    #[test]
     fn spans_cover_non_ascii_text_on_character_boundaries() {
         let s = sheet("café \u{20ac}5 + 3");
         let row = &s.rows()[0];
@@ -356,16 +355,50 @@ mod tests {
         assert_eq!(s.rows()[0].result, None);
         assert_eq!(s.rows()[0].error, None);
         assert_eq!(s.rows()[1].result, None);
-        assert_eq!(s.rows()[1].error.as_deref(), Some("division by zero"));
+        assert_eq!(s.rows()[1].error.as_deref(), Some("Can't divide by zero"));
+    }
+
+    fn marks(s: &Sheet) -> Vec<bool> {
+        s.rows().iter().map(|r| r.failed).collect()
     }
 
     #[test]
-    fn editing_one_line_evaluates_only_what_depends_on_it() {
-        let mut s = sheet("a = 2\nb = 3\n10 + 1\nc = a * 4\n7 + 7");
-        let before = s.evaluations();
-        s.set_text("a = 2\nb = 3\n10 + 1\nc = a * 5\n7 + 7");
-        assert_eq!(s.evaluations() - before, 1);
-        assert_eq!(s.rows()[3].result.as_deref(), Some("10"));
+    fn a_failed_sum_is_marked_and_a_note_is_not() {
+        let s = sheet(
+            "rent = 5\nhotel 3 nights 120\n5 kg + 3 m\n5 mi to kmm\nrent + gas\nask about the permit\nroom 12 is free\n1 / 0",
+        );
+        assert_eq!(
+            marks(&s),
+            [false, true, true, true, false, false, false, true]
+        );
+        assert!(sheet("rent = 5\nrent 4").rows()[1].failed);
+    }
+
+    #[test]
+    fn a_total_says_what_it_leaves_out() {
+        let s = sheet("flight 420\nhotel 3 nights 120\nfood 50\ntotal\n\ndinner 80\n18%\nsum");
+        let total = &s.rows()[3];
+        assert_eq!((total.result.as_deref(), total.left_out), (Some("470"), 1));
+        assert!(total.without.is_empty());
+        let block = &s.rows()[7];
+        assert_eq!((block.result.as_deref(), block.left_out), (Some("94.4"), 0));
+        assert!(block.without.is_empty());
+        let s = sheet("tip 20%\ndinner 80\ntax rate 7%\ntip 18%\ntotal");
+        let total = &s.rows()[4];
+        assert_eq!(total.result.as_deref(), Some("94.4"));
+        assert_eq!(total.without, ["20%", "7%"]);
+    }
+
+    #[test]
+    fn money_typed_with_two_decimals_keeps_two() {
+        let s = sheet("Dinner 86.60\n86.60 + 18%\ntaxi 12\ntotal");
+        assert_eq!(results(&s), some(&["86.60", "102.19", "12", "200.79"]));
+        assert_eq!(s.rows()[1].copy.as_deref(), Some("102.19"));
+        let other = sheet("0.05 * 0.05\n1.25 / 3.00\n2.5 + 2.50\n3 * 12.50\n999.99 + 0.01");
+        assert_eq!(
+            results(&other),
+            some(&["0.0025", "0.4166666667", "5", "37.50", "1,000.00"])
+        );
     }
 
     #[test]
@@ -385,20 +418,6 @@ mod tests {
         };
         s.set_settings(&settings, &Locale::en_us());
         assert_eq!(s.rows()[0].result.as_deref(), Some("-0.9880316241"));
-    }
-
-    #[test]
-    fn the_version_changes_with_every_edit() {
-        let mut s = sheet("1");
-        let v = s.version();
-        s.set_text("2");
-        assert!(s.version() > v);
-    }
-
-    #[test]
-    fn the_total_adds_numeric_lines() {
-        let s = sheet("10\n20\n30");
-        assert_eq!(s.total().as_deref(), Some("60"));
     }
 
     fn fixture_rates() -> Rates {

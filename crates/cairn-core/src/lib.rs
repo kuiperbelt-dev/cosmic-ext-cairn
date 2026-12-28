@@ -5,6 +5,7 @@
 
 pub mod calc;
 pub mod conv;
+pub mod dates;
 pub mod fit;
 pub mod graph;
 pub mod graph_edit;
@@ -13,12 +14,14 @@ pub mod graph_points;
 pub mod history;
 pub mod keys;
 pub mod layout;
+mod marks;
 pub mod pad;
 pub mod prog;
 pub mod rates;
 pub mod settings;
 pub mod sheets;
 pub mod store;
+pub mod textlog;
 pub mod undo;
 
 pub use calc::{Calc, Display, ResultText};

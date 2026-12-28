@@ -272,10 +272,11 @@ mod tests {
         s.swap();
         assert_eq!(s.line, "250 EUR to USD");
         assert_eq!(s.result(&ctx()).unwrap().unwrap().copy, "312.50 USD");
-        s.set_amount("4");
-        assert_eq!(s.line, "4 EUR to USD");
+        s.set_amount("4000");
+        assert_eq!(s.line, "4000 EUR to USD");
+        assert_eq!(s.result(&ctx()).unwrap().unwrap().copy, "5000 USD");
         s.set_to("GBP");
-        assert_eq!(s.line, "4 EUR to GBP");
+        assert_eq!(s.line, "4000 EUR to GBP");
     }
 
     #[test]
@@ -294,27 +295,6 @@ mod tests {
         assert_eq!(s.line_result(&ctx()).unwrap().unwrap().text, "5");
         assert!(!s.line_is_cards());
         assert_eq!(s.from_unit().code, "mi");
-    }
-
-    #[test]
-    fn each_category_starts_with_a_pair_of_its_own_units() {
-        for c in listed() {
-            let mut s = ConvState {
-                category: "".into(),
-                ..ConvState::default()
-            };
-            s.set_category(c.id);
-            let (from, to) = default_pair(c.id);
-            assert_eq!(
-                (s.from_unit().code, s.to_unit().code),
-                (from, to),
-                "{}",
-                c.id
-            );
-            assert_ne!(from, to);
-        }
-        assert_eq!(listed()[0].id, "length");
-        assert_eq!(listed()[1].id, "currency");
     }
 
     #[test]

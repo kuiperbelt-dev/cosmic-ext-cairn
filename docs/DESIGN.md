@@ -30,7 +30,7 @@ Cairn is a calculator for the COSMIC desktop. This file says how the code is arr
 ## Layout
 
 Widths under 500 fold the menus into one button (one flat list) and the modes into a dropdown; under 960 the mode tabs
-are a dropdown; history is a drawer under 640 (Basic) or 900 (Scientific, Programmer); the sheet list is a drawer and
+are a dropdown; history is a drawer under 720 (Basic) or 900 (Scientific, Programmer); the sheet list is a drawer and
 the graph's lists sit under the plot below 700. Keys keep their proportions: the keypad is sized from the room left
 and capped, and corner hints are dropped from small keys.
 

@@ -42,8 +42,10 @@ history-today = Today
 history-yesterday = Yesterday
 history-use-expression = Use this expression
 history-use-result = Use this result
-history-no-match = No matches.
+no-results = No results
 cancel = Cancel
+close = Close
+new = New
 
 pad-lines = { $count ->
     [one] 1 line
@@ -53,12 +55,19 @@ pad-saved = saved
 pad-save-failed = could not save
 pad-total = Total { $value }
 pad-copied = Copied
+pad-not-worked-out = Not worked out
+pad-left-out = { $count ->
+    [one] 1 line left out
+   *[other] { $count } lines left out
+}
+pad-without = without { $what }
+pad-unreadable = This file could not be read
 pad-placeholder = Type a line, such as: rent = 1200
 copy-tip = Copy
 
 mode-graphing = Graphing
 menu-graphing = Graphing
-menu-new = New sheet or function
+menu-new = New
 angle-gradians = Gradians
 memory-clear = Clear memory
 memory-recall = Insert the memory
@@ -72,10 +81,10 @@ rename-title = Rename sheet
 rename-placeholder = Sheet name
 rename-empty = Type a name.
 rename-invalid = Name not allowed.
+rename-holds = A name can't contain { $sign }
 rename-taken = Another sheet has this name.
 
 sheets = Sheets
-sheet-new = New sheet
 sheet-search = Search sheets
 sheet-pinned = Pinned
 sheet-recent = Recent
@@ -83,11 +92,10 @@ sheet-pin = Pin to the top
 sheet-unpin = Unpin
 sheet-rename = Rename
 sheet-delete = Delete
-sheet-none = No sheets match.
-sheet-updated-today = Today { $time }
+sheet-updated-today = { $time }
 
 graph-add = Add function
-graph-reset = Show the origin
+graph-reset = Back to the middle
 graph-zoom-in = Zoom in
 graph-zoom-out = Zoom out
 graph-show = Show or hide
@@ -131,7 +139,7 @@ keys-delete = Delete the last character
 keys-focus = Move between controls
 
 about-repository = Source code
-about-support = Support
+about-feedback = Send feedback
 about-comments = Calculator for the COSMIC™ desktop
 
 page-numbers = 123
@@ -165,6 +173,11 @@ rates-failed = Could not download the rates. Check the connection, then choose U
 rates-update = Update now
 
 undo = Undo
+menu-redo = Redo
+menu-search = Search…
+menu-rename = Rename…
+menu-new-sheet = New sheet
+menu-new-function = New function
 toast-sheet-deleted = Deleted "{ $name }"
 toast-history-cleared = History cleared
 toast-function-removed = Function removed

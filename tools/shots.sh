@@ -3,6 +3,7 @@
 #
 #   tools/shots.sh OUTDIR [WxH...]     THEMES="dark light"  MODES="Basic ..."  PROFILE=DIR (COSMIC theme files)
 #                                      HISTORY=false closes the History pane  WORD=QWord
+#                                      SCALE=2 (WxH is then the picture in pixels)  CURVE="a*sin(x)" (first graph)
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 export VDESK_NAME=${VDESK_NAME:-cairnshots}
@@ -25,7 +26,7 @@ seed() {
     printf 'lease 389 * 36' > "$HOME_DIR/Documents/Calculator/Car lease.txt"
     cp "$HERE/../docs/demo-sheet.txt" "$HOME_DIR/Documents/Calculator/Kitchen renovation.txt"
     cat > "$HOME_DIR/.config/cairn/graph.json" <<JSON
-{"curves":[{"expr":"2*sin(x)","visible":true},{"expr":"x^2/4 - 3","visible":true},{"expr":"x/2 + 1","visible":true}],"view":{"cx":0,"cy":0,"ppu":50}}
+{"curves":[{"expr":"${CURVE:-2*sin(x)}","visible":true},{"expr":"x^2/4 - 3","visible":true},{"expr":"x/2 + 1","visible":true}],"view":{"cx":0,"cy":0,"ppu":50}}
 JSON
     cat > "$HOME_DIR/.local/share/cairn/history.json" <<JSON
 [{"expr":"250 USD to EUR","result":"200 EUR","copy":"200 EUR","at":$((NOW - 300))},
@@ -42,7 +43,7 @@ JSON
 for size in "$@"; do
     W=${size%x*}
     H=${size#*x}
-    vd_start "$size"
+    vd_start "$size" "${SCALE:-1}"
     pointer_start "$W" "$H"
     # Over nothing that lights up.
     vi "move $((W - 2)) $((H - 2))"

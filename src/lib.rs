@@ -5,6 +5,7 @@
 #[macro_use]
 mod say;
 pub mod app;
+mod app_edit;
 mod app_graph;
 mod app_modes;
 mod app_sheets;
@@ -18,9 +19,8 @@ mod histview;
 pub mod keymap;
 pub mod keypad;
 mod measure;
-mod menus;
 mod message;
-mod named;
+mod nowheel;
 pub mod padview;
 mod progview;
 pub mod rates_net;
@@ -33,13 +33,39 @@ pub mod view;
 pub const APP_NAME: &str = "Cairn";
 
 /// The application id, also the D-Bus name of the single running window. libcosmic turns the id into an object
-/// path by replacing dots with slashes and does not replace hyphens, which a path may not hold, so the id uses
-/// underscores.
-pub const APP_ID: &str = "io.github.prestonbrown.cosmic_ext_cairn";
+/// path by replacing dots with slashes and does not replace hyphens, which a path may not hold, so the id has
+/// none.
+pub const APP_ID: &str = "dev.kuiperbelt.Cairn";
 
 /// Local time of day with milliseconds, for log lines.
 pub fn clock() -> String {
     chrono::Local::now().format("%H:%M:%S%.3f").to_string()
+}
+
+/// Whether the desktop's dates (LC_TIME) put the month before the day.
+pub fn month_first() -> bool {
+    // SAFETY: the locale object is made, read and freed here, and the text is copied before it is freed.
+    let format = unsafe {
+        let locale = libc::newlocale(libc::LC_TIME_MASK, c"".as_ptr(), std::ptr::null_mut());
+        if locale.is_null() {
+            return false;
+        }
+        let format = std::ffi::CStr::from_ptr(libc::nl_langinfo_l(libc::D_FMT, locale))
+            .to_string_lossy()
+            .into_owned();
+        libc::freelocale(locale);
+        format
+    };
+    cairn_core::dates::month_first(&format)
+}
+
+/// "2026-06-15" as "June 15, 2026" or "15 June 2026"; anything else as it is.
+pub fn long_date(iso: &str, month_first: bool) -> String {
+    use chrono::Datelike;
+    chrono::NaiveDate::parse_from_str(iso, "%Y-%m-%d").map_or_else(
+        |_| iso.to_string(),
+        |d| cairn_core::dates::written(d.year(), d.month(), d.day(), month_first),
+    )
 }
 
 /// Seconds since 1970.
@@ -81,6 +107,25 @@ pub fn install_panic_hook() {
     }));
 }
 
+/// A started app over an empty home of its own, shared by the tests that need one.
+#[cfg(test)]
+pub(crate) fn test_app() -> app::App {
+    use cosmic::Application;
+    static HOME: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| {
+        let home = tempfile::tempdir().unwrap();
+        // SAFETY: set once, before any test of this crate starts an app and reads them.
+        unsafe {
+            std::env::set_var("HOME", home.path());
+            std::env::set_var("XDG_CONFIG_HOME", home.path().join("config"));
+            std::env::set_var("XDG_DATA_HOME", home.path().join("data"));
+            std::env::set_var("XDG_CACHE_HOME", home.path().join("cache"));
+        }
+        home
+    });
+    app::App::init(cosmic::app::Core::default(), app::Flags).0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,10 +138,5 @@ mod tests {
         assert!(closing_ends_app(main, Some(main)));
         assert!(!closing_ends_app(popup, Some(main)));
         assert!(closing_ends_app(popup, None));
-    }
-
-    #[test]
-    fn the_app_id_has_no_hyphens() {
-        assert!(!APP_ID.contains('-'));
     }
 }

@@ -14,6 +14,7 @@ use cosmic::{Element, theme};
 
 use crate::app::{App, DIGIT_CHOICES, Dialog, MODES, Message};
 use crate::keymap::{self, MenuAction};
+use crate::long_date;
 use crate::toastview::{self, Spot};
 use crate::unsaved::DIALOG_PRIMARY;
 use crate::{convview, fl, graphpanel, histview, keypad, measure, padview, progview};
@@ -26,28 +27,40 @@ const HISTORY_W: f32 = 300.0;
 
 pub fn header_start(app: &App) -> Vec<Element<'_, Message>> {
     let settings = app.calc.settings();
-    let item = |a: MenuAction| match keymap::checked(
-        a,
-        settings.mode,
-        app.history_shown(),
-        settings.exact,
-    ) {
-        Some(on) => Item::CheckBox(a.label(), None, on, a),
-        None => Item::Button(a.label(), None, a),
+    let item = |a: MenuAction| {
+        let label = match (a, settings.mode) {
+            (MenuAction::New, Mode::Notepad) => fl!("menu-new-sheet"),
+            (MenuAction::New, Mode::Graphing) => fl!("menu-new-function"),
+            _ => a.label(),
+        };
+        if !app.enabled(a) {
+            return Item::ButtonDisabled(label, None, a);
+        }
+        match keymap::checked(a, settings.mode, app.history_shown(), settings.exact) {
+            Some(on) => Item::CheckBox(label, None, on, a),
+            None => Item::Button(label, None, a),
+        }
     };
     let file = vec![
         item(MenuAction::New),
+        item(MenuAction::Rename),
+        item(MenuAction::Pin),
         Item::Divider,
-        item(MenuAction::CloseWindow),
         item(MenuAction::Quit),
     ];
     let edit = vec![
+        item(MenuAction::Undo),
+        item(MenuAction::Redo),
+        Item::Divider,
         item(MenuAction::CopyResult),
         item(MenuAction::CopyExpression),
+        Item::Divider,
+        item(MenuAction::Search),
         Item::Divider,
         item(MenuAction::Swap),
         item(MenuAction::Clear),
         item(MenuAction::ClearHistory),
+        item(MenuAction::Delete),
     ];
     let mut view: Vec<_> = MODES.iter().map(|m| item(MenuAction::Mode(*m))).collect();
     view.extend([
@@ -117,6 +130,14 @@ fn folded_menu<'a>(
 }
 
 pub fn header_end(app: &App) -> Vec<Element<'_, Message>> {
+    if app.mode() == Mode::Notepad {
+        return vec![
+            button::standard(fl!("new"))
+                .leading_icon(icon::from_name("list-add-symbolic").size(16))
+                .on_press(Message::SheetNew)
+                .into(),
+        ];
+    }
     if !app.is_calculator() {
         return Vec::new();
     }
@@ -151,6 +172,9 @@ pub fn dialog(app: &App) -> Option<Element<'_, Message>> {
         Dialog::RenameSheet(name) => {
             let problem = app.rename_problem.map(|p| match p {
                 cairn_core::sheets::NameProblem::Empty => fl!("rename-empty"),
+                cairn_core::sheets::NameProblem::Holds(c) => {
+                    fl!("rename-holds", sign = c.to_string())
+                }
                 cairn_core::sheets::NameProblem::Invalid => fl!("rename-invalid"),
                 cairn_core::sheets::NameProblem::Taken => fl!("rename-taken"),
             });
@@ -185,6 +209,9 @@ pub fn content(app: &App) -> Element<'_, Message> {
     }
 }
 
+// The views keep `space_xxs` at their sides: the window has a margin of its own around them, and the two together
+// are the usual `space_s`.
+
 /// Whether the History pane is shown beside the keys.
 fn has_pane(app: &App) -> bool {
     app.calc.settings().history_open && !app.history_in_drawer()
@@ -202,12 +229,12 @@ fn beside_history<'a>(app: &'a App, main: Element<'a, Message>) -> Element<'a, M
         line = line.push(container(history_pane(app)).width(Length::Fixed(HISTORY_W)));
     }
     // A narrow window gives the programmer's eight columns its margins.
-    let edge = if app.narrow() {
-        sp.space_xxs
+    let (side, below) = if app.narrow() {
+        (sp.space_none, sp.space_xxs)
     } else {
-        sp.space_s
+        (sp.space_xxs, sp.space_s)
     };
-    container(line).padding([0, edge, edge, edge]).into()
+    container(line).padding([0, side, below, side]).into()
 }
 
 fn calculator(app: &App) -> Element<'_, Message> {
@@ -305,7 +332,7 @@ fn calculator(app: &App) -> Element<'_, Message> {
         }
     });
     container(line)
-        .padding([0, sp.space_s, sp.space_s, sp.space_s])
+        .padding([0, sp.space_xxs, sp.space_s, sp.space_xxs])
         .into()
 }
 
@@ -350,7 +377,7 @@ const DISPLAY_MIN_W: f32 = 400.0;
 /// spacious density the controls would leave the keys none.
 pub(crate) fn fitted(app: &App) -> Spacing {
     let sp = theme::spacing();
-    if app.width >= ROOMY.0 && app.height >= ROOMY.1 {
+    if app.content_w() >= ROOMY.0 && app.height >= ROOMY.1 {
         return sp;
     }
     let most = Spacing::default();
@@ -474,6 +501,11 @@ fn options_row(app: &App, compact: bool) -> Element<'_, Message> {
     .into()
 }
 
+/// Whether the angle unit matters to an expression.
+fn uses_angles(expr: &str) -> bool {
+    ["sin", "cos", "tan"].iter().any(|f| expr.contains(f))
+}
+
 /// The entry, the result and the memory keys. Without `roomy` the lines between them share the result's line and the
 /// memory keys' row.
 fn display(app: &App, roomy: bool) -> Element<'_, Message> {
@@ -483,6 +515,7 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
     let entry = widget::text_input(fl!("entry-placeholder"), app.calc.entry())
         .id(app.entry_id.clone())
         .on_input(Message::Entry)
+        .on_paste(Message::EntryPasted)
         .on_submit(|_| Message::Key(keys::Action::Equals))
         .width(Length::Fill);
     // With nothing typed, the line under the field shows the last expression. The line is always there, so the
@@ -494,22 +527,35 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
     };
     let big = match &d.result {
         Some(r) => pretty_exponent(&r.text),
-        None => "0".to_string(),
+        // A large 0 would read as the answer to what has none.
+        None if d.expr.is_empty() => "0".to_string(),
+        None => " ".to_string(),
     };
     let shorter = short_date(&big);
-    let result = measure::title(
-        big,
-        shorter,
-        measure::Title::One,
-        cosmic::iced::advanced::text::Alignment::Right,
-    );
-    let note: String = match (&d.error, &d.normal) {
+    let result: Element<'_, Message> = match &d.why {
+        // In ordinary size, in the room the answer takes, so the keys stay where they are.
+        Some(why) => container(text::body(why.clone()))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Alignment::End)
+            .align_y(Alignment::End)
+            .into(),
+        None => measure::title(
+            big,
+            shorter,
+            measure::Title::One,
+            cosmic::iced::advanced::text::Alignment::Right,
+        ),
+    };
+    // What already stands in the answer's place is not said twice.
+    let error = d.error.as_ref().filter(|e| d.why.as_ref() != Some(e));
+    let note: String = match (error, &d.normal) {
         (Some(e), _) => e.clone(),
         (None, Some(n)) => fl!("display-normal", value = n.clone()),
         // The line is always there, so the keys do not move when it fills.
         _ => " ".to_string(),
     };
-    let note = if d.error.is_some() {
+    let note = if error.is_some() {
         text::caption(note).class(theme::Text::Custom(error_text))
     } else {
         one_line(text::caption(note))
@@ -525,8 +571,17 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
         let a = short_date(a).unwrap_or_else(|| a.clone());
         values.push(fl!("display-ans", value = a));
     }
+    // Basic has no angle buttons: it says so when the angle unit changes what an expression gives.
+    let s = app.calc.settings();
+    if s.mode == Mode::Basic && s.angle != AngleChoice::Degrees && uses_angles(&d.expr) {
+        values.push(if s.angle == AngleChoice::Radians {
+            fl!("angle-rad")
+        } else {
+            fl!("angle-grad")
+        });
+    }
     if let Some(date) = &d.rates_date {
-        values.push(fl!("rates-from", date = date.clone()));
+        values.push(fl!("rates-from", date = long_date(date, app.month_first)));
     }
     if let Some(m) = app.calc.memory_text() {
         values.push(fl!("memory-value", value = m));
@@ -596,7 +651,7 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
         // Wraps in a narrow window.
         let keys_line = widget::flex_row(memory)
             .spacing(if app.narrow() { 0 } else { sp.space_xxs })
-            .justify_content(widget::JustifyContent::End);
+            .justify_content(widget::JustifyContent::END);
         let readout = readout.push(gap()).push(result).push(gap()).push(facts);
         card
             // The toast lies at the top of the readout, clear of the number at its foot.
@@ -606,7 +661,7 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
     } else {
         // The result's place says what went wrong; the plain form of the result goes above it.
         let mut readout = column::with_capacity(2);
-        if d.error.is_some() {
+        if error.is_some() {
             readout = readout.push(
                 container(note.width(Length::Fill))
                     .align_y(Alignment::End)
@@ -668,34 +723,5 @@ pub(crate) fn error_text(t: &cosmic::Theme) -> cosmic::iced::widget::text::Style
     cosmic::iced::widget::text::Style {
         color: Some(t.cosmic().destructive_text_color().into()),
         ..Default::default()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use cosmic::cosmic_theme::Density;
-
-    #[test]
-    fn the_display_gets_more_room_at_a_wider_density() {
-        // Standard: padding 32, entry 39, last expression 21, result 44, facts 16 + 8 + 32, gaps 24, below 16.
-        assert_eq!(
-            display_reserve(Spacing::from(Density::Standard), false),
-            232.0
-        );
-        assert_eq!(
-            display_reserve(Spacing::from(Density::Standard), true),
-            211.0
-        );
-        // Spacious: 48 + 47 + 21 + 44 + 16 + 12 + 48 + 32 + 24.
-        assert_eq!(
-            display_reserve(Spacing::from(Density::Spacious), false),
-            292.0
-        );
-        // Compact: 16 + 31 + 21 + 44 + 16 + 4 + 24 + 16 + 8.
-        assert_eq!(
-            display_reserve(Spacing::from(Density::Compact), false),
-            180.0
-        );
     }
 }

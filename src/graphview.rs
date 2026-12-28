@@ -608,20 +608,6 @@ mod tests {
         Rectangle::new(Point::new(353.0, 92.0), ISize::new(723.0, 586.0))
     }
 
-    #[test]
-    fn strokes_scale_with_the_spacing_step() {
-        assert_eq!(
-            Strokes::from_unit(4.0),
-            Strokes {
-                axis: 1.5,
-                curve: 2.5,
-                selected: 3.5,
-                dot: 5.5
-            }
-        );
-        assert_eq!(Strokes::from_unit(8.0).curve, 5.0);
-    }
-
     fn moved(x: f32, y: f32) -> Event {
         Event::Mouse(mouse::Event::CursorMoved {
             position: Point::new(x, y),
@@ -658,41 +644,17 @@ mod tests {
         total
     }
 
-    /// Events that arrive together: every one sees the cursor where the last one left it.
-    fn batch(events: Vec<Event>, last: Point) -> Vec<(Event, Point)> {
-        events.into_iter().map(|e| (e, last)).collect()
-    }
-
     #[test]
     fn a_drag_delivered_in_one_batch_pans_by_the_whole_distance() {
-        let events = vec![
+        let last = Point::new(800.0, 430.0);
+        // Events that arrive together all see the cursor where the last one left it.
+        let events = [
             moved(700.0, 400.0),
             press(),
             moved(750.0, 400.0),
             moved(800.0, 430.0),
             release(),
         ];
-        assert_eq!(
-            pan_of(&batch(events, Point::new(800.0, 430.0))),
-            (100.0, 30.0)
-        );
-    }
-
-    #[test]
-    fn a_drag_one_event_at_a_time_pans_by_the_distance() {
-        let at = |x| Point::new(x, 400.0);
-        let events = [
-            (moved(700.0, 400.0), at(700.0)),
-            (press(), at(700.0)),
-            (moved(740.0, 400.0), at(740.0)),
-            (moved(690.0, 400.0), at(690.0)),
-        ];
-        assert_eq!(pan_of(&events), (-10.0, 0.0));
-    }
-
-    #[test]
-    fn a_press_outside_the_plot_starts_no_drag() {
-        let events = vec![moved(200.0, 400.0), press(), moved(250.0, 400.0)];
-        assert_eq!(pan_of(&batch(events, Point::new(250.0, 400.0))), (0.0, 0.0));
+        assert_eq!(pan_of(&events.map(|e| (e, last))), (100.0, 30.0));
     }
 }

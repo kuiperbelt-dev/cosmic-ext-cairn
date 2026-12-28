@@ -14,6 +14,7 @@ use crate::app::Message;
 
 /// The text presets' sizes and line heights, which libcosmic has no token for.
 pub const BODY: (f32, f32) = (14.0, 21.0);
+pub const CAPTION: (f32, f32) = (12.0, 17.0);
 const TITLE1: (f32, f32) = (35.0, 52.0);
 const TITLE2: (f32, f32) = (29.0, 43.0);
 const TITLE3: (f32, f32) = (24.0, 36.0);

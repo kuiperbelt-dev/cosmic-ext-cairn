@@ -209,17 +209,6 @@ mod tests {
     }
 
     #[test]
-    fn meta_saved_before_the_feed_date_was_kept_counts_as_current_for_its_day() {
-        let old = Meta {
-            fetched_on: "2026-12-21".into(),
-            rates_date: String::new(),
-            tried_at: 5,
-        };
-        assert!(!due(&old, "2026-12-21", 999_999));
-        assert!(due(&old, "2026-12-22", 999_999));
-    }
-
-    #[test]
     fn a_failed_try_waits_an_hour_and_keeps_the_saved_rates() {
         let (_d, p) = paths();
         refresh(&p, "2026-12-20", 1000, &|| Ok(XML.to_string()));

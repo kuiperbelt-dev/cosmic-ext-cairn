@@ -1,18 +1,18 @@
 //! The drawer at the side: History and the sheet list in a narrow window, the keyboard shortcuts and About.
 
-use cosmic::app::context_drawer::{self, ContextDrawer};
 use cosmic::iced::Length;
 use cosmic::widget::about::About;
-use cosmic::widget::{self, column, container, row, text};
+use cosmic::widget::{self, column, container, settings, text};
 use cosmic::{Element, theme};
+use cosmic_ext_parts::drawer::{self, Drawer};
+use cosmic_ext_parts::feedback::feedback_link;
 
-use crate::app::{App, Drawer, Message};
+use crate::app::{App, Drawer as Drawer_, Message};
 use crate::keymap::{self, GROUPS, Group};
 use crate::toastview;
 use crate::{fl, histview, sheetview};
 
-const REPOSITORY: &str = "https://github.com/prestonbrown/cosmic-ext-cairn";
-const SUPPORT: &str = "https://github.com/prestonbrown/cosmic-ext-cairn/issues";
+const REPOSITORY: &str = "https://github.com/kuiperbelt-dev/cosmic-ext-cairn";
 
 pub fn about() -> About {
     About::default()
@@ -24,26 +24,32 @@ pub fn about() -> About {
         .license("GPL-3.0-or-later")
         .license_url("https://spdx.org/licenses/GPL-3.0-or-later")
         .links([
-            (fl!("about-repository"), REPOSITORY),
-            (fl!("about-support"), SUPPORT),
+            (fl!("about-repository"), REPOSITORY.to_string()),
+            (
+                fl!("about-feedback"),
+                feedback_link("cairn", env!("CARGO_PKG_VERSION")),
+            ),
         ])
 }
 
-pub fn drawer(app: &App) -> Option<ContextDrawer<'_, Message>> {
-    let close = Message::CloseDrawer;
-    let drawer = match app.drawer? {
-        Drawer::History => context_drawer::context_drawer(histview::list(app, false), close),
-        Drawer::Sheets => context_drawer::context_drawer(sheetview::view(app, true), close),
-        Drawer::Keys => {
-            context_drawer::context_drawer(shortcuts(), close).title(fl!("shortcuts-title"))
-        }
-        Drawer::About => {
-            context_drawer::about(&app.about, |url| Message::OpenUrl(url.to_string()), close)
-        }
+/// What the open drawer shows, with the toast below it.
+pub fn drawer(app: &App) -> Option<Drawer<'_, Message>> {
+    let which = app.drawer?;
+    let content: Element<'_, Message> = match which {
+        Drawer_::History => histview::list(app, false),
+        Drawer_::Sheets => sheetview::view(app, true),
+        Drawer_::Keys => shortcuts(),
+        Drawer_::About => widget::about(&app.about, |url| Message::OpenUrl(url.to_string())),
     };
+    let mut d = drawer::drawer(content, fl!("close"), Message::CloseDrawer);
+    match which {
+        Drawer_::Keys => d = d.title(fl!("shortcuts-title")),
+        Drawer_::Sheets => d = d.title(fl!("sheets")),
+        Drawer_::History | Drawer_::About => {}
+    }
     Some(match toastview::toast(app) {
-        Some(t) => drawer.footer(container(t).center_x(Length::Fill)),
-        None => drawer,
+        Some(t) => d.footer(container(t).center_x(Length::Fill)),
+        None => d,
     })
 }
 
@@ -69,20 +75,18 @@ pub fn rows(group: Group) -> Vec<(String, String)> {
     out
 }
 
+/// One box of keys for each group.
 fn shortcuts<'a>() -> Element<'a, Message> {
-    let sp = theme::spacing();
-    let mut col = column::with_capacity(32).spacing(sp.space_xxs);
+    let mut col = column::with_capacity(GROUPS.len()).spacing(theme::spacing().space_s);
     for g in GROUPS {
-        col = col.push(text::heading(g.title()));
+        let mut section = settings::section().title(g.title());
         for (label, key) in rows(g) {
-            col = col.push(
-                row::with_capacity(2)
-                    .spacing(sp.space_s)
-                    .push(text::body(label).width(Length::Fill))
-                    .push(text::monotext(key)),
-            );
+            section = section.add(settings::item_row(vec![
+                text::body(label).width(Length::Fill).into(),
+                text::body(key).into(),
+            ]));
         }
-        col = col.push(widget::Space::new().height(Length::Fixed(f32::from(sp.space_xs))));
+        col = col.push(section);
     }
     col.into()
 }

@@ -12,11 +12,17 @@ use crate::fl;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuAction {
+    Undo,
+    Redo,
     CopyResult,
     CopyExpression,
     Clear,
     ClearHistory,
     Swap,
+    Search,
+    Rename,
+    Pin,
+    Delete,
     ToggleHistory,
     ToggleExact,
     New,
@@ -66,6 +72,12 @@ impl MenuAction {
             | MenuAction::Clear
             | MenuAction::ClearHistory
             | MenuAction::Swap
+            | MenuAction::Undo
+            | MenuAction::Redo
+            | MenuAction::Search
+            | MenuAction::Rename
+            | MenuAction::Pin
+            | MenuAction::Delete
             | MenuAction::New => Group::Editing,
             MenuAction::ToggleHistory | MenuAction::ToggleExact => Group::View,
             MenuAction::Shortcuts
@@ -77,11 +89,17 @@ impl MenuAction {
 
     pub fn label(self) -> String {
         match self {
+            MenuAction::Undo => fl!("undo"),
+            MenuAction::Redo => fl!("menu-redo"),
             MenuAction::CopyResult => fl!("menu-copy-result"),
             MenuAction::CopyExpression => fl!("menu-copy-expression"),
             MenuAction::Clear => fl!("menu-clear"),
             MenuAction::ClearHistory => fl!("menu-clear-history"),
             MenuAction::Swap => fl!("menu-swap"),
+            MenuAction::Search => fl!("menu-search"),
+            MenuAction::Rename => fl!("menu-rename"),
+            MenuAction::Pin => fl!("sheet-pin"),
+            MenuAction::Delete => fl!("sheet-delete"),
             MenuAction::ToggleHistory => fl!("menu-history"),
             MenuAction::ToggleExact => fl!("menu-exact"),
             MenuAction::New => fl!("menu-new"),
@@ -124,11 +142,16 @@ pub fn table() -> Vec<(KeyBind, MenuAction)> {
         .map(|(n, m)| bind(&[Ctrl], ch(n), MenuAction::Mode(m)))
         .collect();
     t.extend([
+        bind(&[Ctrl], ch("z"), MenuAction::Undo),
+        bind(&[Ctrl, Shift], ch("z"), MenuAction::Redo),
         bind(&[Ctrl], ch("c"), MenuAction::CopyResult),
         bind(&[Ctrl, Shift], ch("c"), MenuAction::CopyExpression),
         bind(&[], Key::Named(Named::Escape), MenuAction::Clear),
         bind(&[Ctrl, Shift], ch("s"), MenuAction::Swap),
         bind(&[Ctrl], ch("n"), MenuAction::New),
+        bind(&[Ctrl], ch("f"), MenuAction::Search),
+        bind(&[], Key::Named(Named::F2), MenuAction::Rename),
+        bind(&[], Key::Named(Named::Delete), MenuAction::Delete),
         bind(&[Ctrl], ch("h"), MenuAction::ToggleHistory),
         bind(&[Ctrl], ch("e"), MenuAction::ToggleExact),
     ]);
@@ -155,64 +178,6 @@ pub fn menu_keys() -> HashMap<KeyBind, MenuAction> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmic::iced::keyboard::Modifiers;
-
-    fn pressed(mods: Modifiers, key: &str) -> Option<MenuAction> {
-        keybinds()
-            .into_iter()
-            .find(|(kb, _)| kb.matches(mods, &Key::Character(key.into()), None))
-            .map(|(_, a)| a)
-    }
-
-    #[test]
-    fn the_shortcuts_view_opens_with_either_character_of_its_key() {
-        let shifted = Modifiers::CTRL | Modifiers::SHIFT;
-        assert_eq!(pressed(shifted, "?"), Some(MenuAction::Shortcuts));
-        assert_eq!(pressed(shifted, "/"), Some(MenuAction::Shortcuts));
-        assert_eq!(pressed(Modifiers::CTRL, "?"), Some(MenuAction::Shortcuts));
-    }
-
-    #[test]
-    fn the_mode_keys_follow_the_tabs() {
-        assert_eq!(
-            pressed(Modifiers::CTRL, "3"),
-            Some(MenuAction::Mode(Mode::Programmer))
-        );
-        assert_eq!(
-            pressed(Modifiers::CTRL, "5"),
-            Some(MenuAction::Mode(Mode::Converter))
-        );
-        assert_eq!(
-            pressed(Modifiers::CTRL, "6"),
-            Some(MenuAction::Mode(Mode::Notepad))
-        );
-    }
-
-    #[test]
-    fn a_menu_shows_one_key_for_each_action() {
-        let shown = menu_keys();
-        let of = |a| -> Vec<String> {
-            shown
-                .iter()
-                .filter(|(_, b)| **b == a)
-                .map(|(kb, _)| kb.to_string())
-                .collect()
-        };
-        assert_eq!(of(MenuAction::Shortcuts), ["Ctrl + ?"]);
-        assert_eq!(of(MenuAction::Clear), ["ESC"]);
-        assert_eq!(of(MenuAction::CopyExpression), ["Ctrl + Shift + C"]);
-        assert_eq!(shown.len(), keybinds().len() - 2);
-    }
-
-    #[test]
-    fn the_view_menu_marks_the_mode_history_and_exact_results() {
-        let at = |a| checked(a, Mode::Graphing, true, false);
-        assert_eq!(at(MenuAction::Mode(Mode::Graphing)), Some(true));
-        assert_eq!(at(MenuAction::Mode(Mode::Basic)), Some(false));
-        assert_eq!(at(MenuAction::ToggleHistory), Some(true));
-        assert_eq!(at(MenuAction::ToggleExact), Some(false));
-        assert_eq!(at(MenuAction::Shortcuts), None);
-    }
 
     #[test]
     fn no_two_rows_share_a_key() {

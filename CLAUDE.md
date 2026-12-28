@@ -25,7 +25,6 @@ cargo test --workspace
 cargo fmt --check
 cargo clippy --workspace --all-targets
 tools/e2e.sh        # THEME=light for the light theme; needs vdesk and wl-paste
-tools/menu-check.py # the menu bar
 ```
 
 `vdesk`, a virtual desktop helper, is not part of this repository; without it the `tools/` scripts that open a window
@@ -40,7 +39,7 @@ stop at once. `cargo test` needs none of it.
   from libcosmic, which has no token for either: the notepad line height (`padview::LINE_H`, the body text preset), so
   results stay level with the text, and the plot's label size (`graphview::LABEL_SIZE`, the caption preset). Plot line
   widths and the trace dot scale from the theme's spacing step.
-- The display name is the constant `APP_NAME` (and the .desktop and metainfo files). The app id uses underscores.
+- The display name is the constant `APP_NAME` (and the .desktop and metainfo files). The app ID has no hyphens.
 - Expected values in tests are written by hand. Comments say what the code does now, not its history. American spelling.
 - Logs carry timestamps and never hold typed expressions or sheet text.
 

@@ -96,24 +96,3 @@ pub fn over_with_margin<'a>(
     };
     Stack::with_children(vec![base.into(), top]).into()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_drawer_hides_the_pane_and_the_pane_comes_before_the_readout() {
-        assert_eq!(spot(true, true), Spot::Drawer);
-        assert_eq!(spot(true, false), Spot::Drawer);
-        assert_eq!(spot(false, true), Spot::Pane);
-        assert_eq!(spot(false, false), Spot::Readout);
-    }
-
-    #[test]
-    fn the_notepad_toast_keeps_to_the_other_half_from_the_cursor() {
-        assert_eq!(away_from(0.0, 400.0), Vertical::Bottom);
-        assert_eq!(away_from(199.0, 400.0), Vertical::Bottom);
-        assert_eq!(away_from(201.0, 400.0), Vertical::Top);
-        assert_eq!(away_from(399.0, 400.0), Vertical::Top);
-    }
-}

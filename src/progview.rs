@@ -125,7 +125,7 @@ fn lines(grouped: &str, per_line: usize) -> String {
 fn bin_per_line(app: &App) -> usize {
     if app.narrow() {
         16
-    } else if app.width < 900.0 {
+    } else if app.content_w() < 900.0 {
         32
     } else {
         64
@@ -233,7 +233,7 @@ fn bit<'a>(app: &App, index: u32) -> Element<'a, Message> {
 fn bits(app: &App) -> Element<'_, Message> {
     let sp = fitted(app);
     let width = app.prog.word().size.bits();
-    let per_line = if app.width < 900.0 { 16 } else { 32 }.min(width);
+    let per_line = if app.content_w() < 900.0 { 16 } else { 32 }.min(width);
     let gap = f32::from(sp.space_xxxs);
     let mut col = column::with_capacity(6).spacing(sp.space_xxs);
     for line_start in (0..width / per_line).map(|i| width - i * per_line) {
@@ -288,7 +288,7 @@ fn bits(app: &App) -> Element<'_, Message> {
 fn bits_height(app: &App, sp: Spacing) -> f32 {
     const CAPTION: f32 = 16.0;
     let width = app.prog.word().size.bits();
-    let lines = (width / if app.width < 900.0 { 16 } else { 32 }).max(1) as f32;
+    let lines = (width / if app.content_w() < 900.0 { 16 } else { 32 }).max(1) as f32;
     let line = CAPTION + BIT_H;
     lines * (line + f32::from(sp.space_xxs)) + CAPTION + 2.0 * f32::from(sp.space_s)
 }

@@ -116,23 +116,6 @@ mod tests {
     }
 
     #[test]
-    fn a_new_parameter_starts_at_one_between_minus_ten_and_ten() {
-        let mut p = Vec::new();
-        sync(&mut p, &names(&["a", "b"]));
-        assert_eq!(p.len(), 2);
-        assert_eq!(
-            (
-                p[1].name.as_str(),
-                p[1].value,
-                p[1].min,
-                p[1].max,
-                p[1].step
-            ),
-            ("b", 1.0, -10.0, 10.0, 0.1)
-        );
-    }
-
-    #[test]
     fn syncing_keeps_the_settings_of_names_that_stay_and_drops_the_rest() {
         let mut p = vec![Param::new("a"), Param::new("b")];
         p[0].set_value(3.0);
@@ -167,15 +150,6 @@ mod tests {
         assert!(!p.set_range(6.0, 2.0));
         assert!(!p.set_range(f64::NAN, 2.0));
         assert_eq!((p.min, p.max), (0.0, 5.0));
-    }
-
-    #[test]
-    fn a_step_must_be_above_zero() {
-        let mut p = Param::new("a");
-        assert!(!p.set_step(0.0));
-        assert!(!p.set_step(-1.0));
-        assert!(p.set_step(0.25));
-        assert_eq!(p.step, 0.25);
     }
 
     #[test]

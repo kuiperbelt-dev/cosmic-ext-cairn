@@ -21,6 +21,9 @@ pub enum Removed {
         modified: u64,
         /// Its place among the pinned sheets.
         pinned_at: Option<usize>,
+        /// The file as it was, when it is not plain UTF-8 text.
+        #[serde(default)]
+        raw: Option<Vec<u8>>,
     },
     History(Vec<HistoryEntry>),
     Function {
@@ -76,10 +79,12 @@ pub fn forget(ticket: &Ticket) {
     let _ = std::fs::remove_file(&ticket.0);
 }
 
-/// Deletes a sheet, keeping its text. A sheet that cannot be read as text is not deleted.
+/// Deletes a sheet, keeping what is in it.
 pub fn delete_sheet(p: &Paths, name: &str, pinned: &[String]) -> io::Result<Ticket> {
     let path = p.sheets.join(format!("{name}.txt"));
-    let text = std::fs::read_to_string(&path)?;
+    let bytes = std::fs::read(&path)?;
+    let text = sheets::decode(&bytes).unwrap_or_default();
+    let raw = (text.as_bytes() != bytes.as_slice()).then_some(bytes);
     let modified = std::fs::metadata(&path)?
         .modified()?
         .duration_since(UNIX_EPOCH)
@@ -91,6 +96,7 @@ pub fn delete_sheet(p: &Paths, name: &str, pinned: &[String]) -> io::Result<Tick
             text,
             modified,
             pinned_at: pinned.iter().position(|x| x == name),
+            raw,
         },
     )?;
     sheets::delete(&p.sheets, name).inspect_err(|_| forget(&ticket))?;
@@ -99,12 +105,20 @@ pub fn delete_sheet(p: &Paths, name: &str, pinned: &[String]) -> io::Result<Tick
 
 /// Writes a deleted sheet back and returns its name, which is another one when the old name is in use. A sheet that
 /// is already there with the same text is left as it is.
-pub fn restore_sheet(p: &Paths, name: &str, text: &str, modified: u64) -> io::Result<String> {
-    if sheets::exists(&p.sheets, name) && sheets::read(&p.sheets, name) == text {
+pub fn restore_sheet(
+    p: &Paths,
+    name: &str,
+    text: &str,
+    raw: Option<&[u8]>,
+    modified: u64,
+) -> io::Result<String> {
+    let bytes = raw.unwrap_or(text.as_bytes());
+    let file = |name: &str| p.sheets.join(format!("{name}.txt"));
+    if std::fs::read(file(name)).is_ok_and(|there| there == bytes) {
         return Ok(name.to_string());
     }
     let name = sheets::unique_name(&p.sheets, name);
-    sheets::write(&p.sheets, &name, text)?;
+    store::write_atomic_bytes(&file(&name), bytes)?;
     // The list is ordered by change time; a failure here only moves the sheet up.
     let _ = std::fs::File::options()
         .write(true)
@@ -160,7 +174,8 @@ pub fn recover(p: &Paths) -> Recovered {
                 text,
                 modified,
                 pinned_at,
-            }) => restore_sheet(p, &name, &text, modified).and_then(|name| {
+                raw,
+            }) => restore_sheet(p, &name, &text, raw.as_deref(), modified).and_then(|name| {
                 let loaded = store::load_settings(p);
                 out.set_aside.extend(loaded.set_aside);
                 let mut settings = loaded.value;
@@ -256,19 +271,26 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_that_is_not_text_is_not_deleted() {
+    fn a_deleted_sheet_in_another_encoding_comes_back_byte_for_byte() {
         let (_d, p) = paths();
         std::fs::create_dir_all(&p.sheets).unwrap();
-        std::fs::write(p.sheets.join("Raw.txt"), [0xff, 0xfe]).unwrap();
-        assert!(delete_sheet(&p, "Raw", &[]).is_err());
-        assert!(sheets::exists(&p.sheets, "Raw"));
+        for (name, bytes) in [("Old", &b"K\xfcche 5\r\n"[..]), ("Raw", b"a\0b\xff")] {
+            std::fs::write(p.sheets.join(format!("{name}.txt")), bytes).unwrap();
+            delete_sheet(&p, name, &[]).unwrap();
+            assert!(!sheets::exists(&p.sheets, name));
+            recover(&p);
+            assert_eq!(
+                std::fs::read(p.sheets.join(format!("{name}.txt"))).unwrap(),
+                bytes
+            );
+        }
     }
 
     #[test]
     fn a_restored_sheet_has_its_text_and_time_and_replaces_no_other() {
         let (_d, p) = paths();
         sheets::write(&p.sheets, "Trip", "newer").unwrap();
-        let name = restore_sheet(&p, "Trip", "old", 1000).unwrap();
+        let name = restore_sheet(&p, "Trip", "old", None, 1000).unwrap();
         assert_eq!(name, "Trip 2");
         assert_eq!(sheets::read(&p.sheets, "Trip"), "newer");
         assert_eq!(sheets::read(&p.sheets, "Trip 2"), "old");
@@ -278,7 +300,7 @@ mod tests {
             1000
         );
         // Already there with the same text: no second copy.
-        assert_eq!(restore_sheet(&p, "Trip", "newer", 5).unwrap(), "Trip");
+        assert_eq!(restore_sheet(&p, "Trip", "newer", None, 5).unwrap(), "Trip");
         assert_eq!(sheets::list(&p.sheets).len(), 2);
     }
 

@@ -13,17 +13,12 @@ use crate::rates_net;
 impl App {
     pub(crate) fn set_drawer(&mut self, drawer: Option<Drawer>) {
         self.drawer = drawer;
-        self.set_show_context(drawer.is_some());
     }
 
     pub(crate) fn toggle_drawer(&mut self, drawer: Drawer) -> Task<Message> {
         let next = (self.drawer != Some(drawer)).then_some(drawer);
         self.set_drawer(next);
         Task::none()
-    }
-
-    fn set_show_context(&mut self, show: bool) {
-        cosmic::Application::core_mut(self).set_show_context(show);
     }
 
     pub(crate) fn press_programmer(&mut self, action: Action) {
@@ -157,8 +152,9 @@ impl App {
                     .and_then(Result::ok)
                     .map(|v| v.copy)
             }
-            // In the notepad and the graph these keys belong to the text fields.
-            Mode::Notepad | Mode::Graphing => None,
+            Mode::Notepad => self.line_row().and_then(|r| r.copy.clone()),
+            // In the graph these keys belong to the text fields.
+            Mode::Graphing => None,
         };
         text.map_or_else(Task::none, |t| self.copy(t))
     }
@@ -170,11 +166,19 @@ impl App {
             Mode::Converter => Some(self.calc.settings().converter.line.clone()),
             Mode::Notepad => {
                 let line = self.content.cursor().position.line;
-                self.sheet.rows().get(line).and_then(|r| r.copy.clone())
+                self.content
+                    .line(line)
+                    .map(|l| l.text.to_string())
+                    .filter(|t| !t.is_empty())
             }
             Mode::Graphing => None,
         };
         text.map_or_else(Task::none, |t| self.copy(t))
+    }
+
+    /// The row of the line the cursor is on.
+    fn line_row(&self) -> Option<&cairn_core::Row> {
+        self.sheet.rows().get(self.content.cursor().position.line)
     }
 
     pub(crate) fn clear_line(&mut self) {

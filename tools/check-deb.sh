@@ -34,10 +34,11 @@ dpkg -L cosmic-ext-cairn | sort > /tmp/files
 dpkg-query -W -f="\${Conffiles}" cosmic-ext-cairn | awk "NF {print \$1}" > /tmp/conffiles
 echo "conffiles: $(tr "\n" " " < /tmp/conffiles)"
 for f in /usr/bin/cosmic-ext-cairn \
+    /usr/share/applications/dev.kuiperbelt.Cairn.desktop \
     /usr/share/applications/io.github.prestonbrown.cosmic_ext_cairn.desktop \
-    /usr/share/icons/hicolor/scalable/apps/io.github.prestonbrown.cosmic_ext_cairn.svg \
-    /usr/share/icons/hicolor/symbolic/apps/io.github.prestonbrown.cosmic_ext_cairn-symbolic.svg \
-    /usr/share/metainfo/io.github.prestonbrown.cosmic_ext_cairn.metainfo.xml \
+    /usr/share/icons/hicolor/scalable/apps/dev.kuiperbelt.Cairn.svg \
+    /usr/share/icons/hicolor/symbolic/apps/dev.kuiperbelt.Cairn-symbolic.svg \
+    /usr/share/metainfo/dev.kuiperbelt.Cairn.metainfo.xml \
     /usr/share/doc/cosmic-ext-cairn/copyright; do
     test -e "$f" || { echo "missing $f"; exit 1; }
 done

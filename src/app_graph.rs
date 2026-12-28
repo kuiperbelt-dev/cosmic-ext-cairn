@@ -78,7 +78,7 @@ impl App {
     /// The engine context the graph uses: the chosen angle unit.
     pub(crate) fn graph_context(&self) -> Context {
         Context::with_options(Options {
-            angle: self.calc.settings().angle.engine(),
+            angle: self.calc.settings().graph_angle.engine(),
             ..Options::default()
         })
     }

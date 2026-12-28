@@ -45,9 +45,15 @@ impl App {
 
     /// Opens `name`. Anything unsaved has been written or dropped by the caller.
     pub(crate) fn open_sheet(&mut self, name: &str) {
-        let text = sheets::read(&self.paths.sheets, name);
+        let loaded = sheets::load(&self.paths.sheets, name);
+        self.pad_unreadable = loaded.is_none();
+        let text = loaded.unwrap_or_default();
         self.content = text_editor::Content::with_text(&text);
         self.sheet.set_text(&text);
+        self.logs
+            .entry(name.to_string())
+            .or_default()
+            .opened(&self.sheet.text());
         self.pad_view = (0.0, self.pad_view.1);
         self.pad_dirty = false;
         self.pad_save_failed = false;
@@ -91,6 +97,9 @@ impl App {
             Ok(name) => {
                 self.dialog = None;
                 self.sheet_list = sheets::list(&self.paths.sheets);
+                if let Some(log) = self.logs.remove(&old) {
+                    self.logs.insert(name.clone(), log);
+                }
                 self.change_settings(|s| {
                     s.sheet = name.clone();
                     for p in s.pinned.iter_mut().filter(|p| **p == old) {

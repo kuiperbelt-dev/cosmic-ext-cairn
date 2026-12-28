@@ -45,7 +45,8 @@ Type an expression, or click the keys. The result shows as you type. Press Enter
 Scientific adds functions, powers, roots, factorials and combinations.
 
 - **Notation** is normal, scientific or engineering.
-- **Angles** is degrees, radians or gradians.
+- **Angles** is degrees, radians or gradians. Basic shows Rad or Grad when a sine, cosine or tangent uses it.
+  The graph has its own setting, radians at first.
 - **digits** sets how many significant digits a rounded result shows, from 4 to 12.
 - **2nd** swaps the trigonometry keys for their inverses.
 
@@ -109,8 +110,14 @@ Each line is worked out as you type, and its result shows at the right. Click a 
 
 ### Sheets
 
-The list at the left holds your sheets. **+** or Ctrl+N makes one. The buttons under the list pin, rename and
-delete the open sheet. **Undo** in the message that follows brings a deleted sheet back for a few seconds.
+The list at the left holds your sheets. **+ New** in the header or Ctrl+N makes one. Right-click a sheet, or use the
+buttons under the list, to pin, rename or delete it. **Undo** in the message that follows brings a deleted sheet back
+for a few seconds.
+
+Ctrl+Z and Ctrl+Shift+Z undo and redo changes to a sheet's text.
+
+A line with a number that could not be worked out says **Not worked out**, and a total says what it leaves out.
+Plain words are a note and stay unmarked.
 
 Each sheet is a text file in `Documents/Calculator`.
 
@@ -135,7 +142,12 @@ A name or `half` directly before a number is an error, not a multiplication. Wri
 
 - `sum` and `subtotal` add the numbers above, up to the nearest blank line, heading or earlier total.
 - `total` adds every number above, leaving out the other total lines.
-- Lines that are only a percentage, such as `discount 10%`, are left out of totals.
+- A line that is only a percentage counts as that share of the amounts above it: `Dinner 86.40`, `tip 18%`,
+  `total` adds the tip.
+- Two percentages are each taken of the amounts, not of each other.
+- It takes away when it is negative or says `discount`, `off`, `coupon`, `rebate` or `savings`.
+- `rate = 5%`, or a label with the word `rate`, only notes a rate and does not count.
+- A percentage with no amount above it is left out.
 
 ### Referring to other lines
 
@@ -171,8 +183,9 @@ or card gives you.
 
 ## Narrow windows
 
-The history opens as a drawer from the side in a window under about 900 pixels wide (640 in Basic), and the sheet list
-under 700. Under 500 the menus fold into one button. The smallest window is 360 by 480.
+The history opens as a drawer from the side in a window under about 900 pixels wide (720 in Basic), and the sheet list
+under 700. Keyboard shortcuts and About open beside the window's content where there is room for both, and
+over it where not. Under 500 the menus fold into one button. The smallest window is 360 by 480.
 
 In a narrow window the notepad wraps long lines, and a date is written shorter, such as Tue, 23 Feb 2027. A number too
 long for the results column shows in scientific form; clicking it still copies every digit.
@@ -186,9 +199,13 @@ View, Keyboard shortcuts… (Ctrl+?) lists these in the app.
 | Ctrl+1 to Ctrl+6 | Basic, Scientific, Programmer, Graphing, Converter, Notepad |
 | Enter | Evaluate |
 | Backspace | Delete the last character |
-| Escape | Clear |
-| Ctrl+C | Copy the result |
-| Ctrl+Shift+C | Copy the expression (in Notepad, the result of the line) |
+| Escape | Clear; in a search, empty it, then leave it |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| Ctrl+F | Search the sheets or the history |
+| F2 | Rename the sheet |
+| Delete | Delete the sheet, when no text field has the keyboard |
+| Ctrl+C | Copy the result (in Notepad, of the line, when nothing is selected) |
+| Ctrl+Shift+C | Copy the expression (in Notepad, the line) |
 | Ctrl+Shift+S | Swap units |
 | Ctrl+N | New sheet or function |
 | Ctrl+H | Show or hide the history |

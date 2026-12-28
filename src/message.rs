@@ -44,10 +44,15 @@ pub enum Message {
     Mode(segmented_button::Entity),
     Key(Action),
     Entry(String),
+    /// Text pasted into the entry: what the field then holds.
+    EntryPasted(String),
+    /// The entry after a paste, and the clipboard it came from.
+    PasteRead(String, Option<String>),
     SetNotation(NotationChoice),
     /// The notation list's entry, in the narrow layout.
     SetNotationAt(usize),
     SetAngle(AngleChoice),
+    SetGraphAngle(AngleChoice),
     /// The angle list's entry, in the narrow layout.
     SetAngleAt(usize),
     SetDigits(usize),
@@ -117,6 +122,10 @@ pub enum Message {
     Pad(text_editor::Action),
     PadScrolled(Viewport),
     CopyLine(usize),
+    /// Shows the folder of the sheet that cannot be read.
+    ShowSheetFile,
+    /// The "Copied" of the copy with this number has been up long enough.
+    CopiedShown(u64),
     SaveTick,
     Focus,
     FocusDialog,
@@ -128,7 +137,9 @@ pub enum Message {
         text: Option<String>,
         /// A widget took the key press.
         captured: bool,
+        /// The key is being held down.
+        repeat: bool,
     },
-    Surface(cosmic::surface::Action),
+    Surface(cosmic::surface::Action<Message>),
     CloseRequested,
 }

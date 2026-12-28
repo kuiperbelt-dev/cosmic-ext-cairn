@@ -88,7 +88,7 @@ sudo just install
 The math is in a library of its own, [calc-engine](https://github.com/kuiperbelt-dev/calc-engine). To change both at once, put this in a `.cargo/config.toml` in the folder that holds both checkouts:
 
 ```toml
-[patch."https://github.com/prestonbrown/calc-engine"]
+[patch."https://github.com/kuiperbelt-dev/calc-engine"]
 calc-engine = { path = "calc-engine/crates/calc-engine" }
 ```
 

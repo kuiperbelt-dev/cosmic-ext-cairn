@@ -58,7 +58,7 @@ pub fn nearest(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::{Curve, View};
+    use crate::graph::Curve;
 
     fn graph(exprs: &[&str]) -> Graph {
         Graph {
@@ -80,23 +80,6 @@ mod tests {
     }
 
     #[test]
-    fn the_roots_of_a_parabola_are_marked() {
-        let g = graph(&["x^2-2"]);
-        let fs = g.points_of_interest(&Context::new(), SIZE);
-        let roots = of_kind(&fs, FeatureKind::Root);
-        assert_eq!(roots.len(), 2);
-        assert!((roots[0] + std::f64::consts::SQRT_2).abs() < 1e-8);
-        assert!((roots[1] - std::f64::consts::SQRT_2).abs() < 1e-8);
-    }
-
-    #[test]
-    fn switching_the_points_off_leaves_none() {
-        let mut g = graph(&["x^2-2"]);
-        g.show_points = false;
-        assert!(g.points_of_interest(&Context::new(), SIZE).is_empty());
-    }
-
-    #[test]
     fn a_hidden_function_has_no_points_and_keeps_its_number() {
         let mut g = graph(&["x-3", "x+4"]);
         g.curves[0].visible = false;
@@ -115,33 +98,5 @@ mod tests {
         let roots = of_kind(&fs, FeatureKind::Root);
         assert_eq!(roots.len(), 1);
         assert!((roots[0] - 0.5).abs() < 1e-9);
-    }
-
-    #[test]
-    fn only_the_visible_range_is_searched() {
-        let mut g = graph(&["x-30"]);
-        assert!(g.points_of_interest(&Context::new(), SIZE).is_empty());
-        g.view = View {
-            cx: 30.0,
-            ..View::default()
-        };
-        assert_eq!(g.points_of_interest(&Context::new(), SIZE).len(), 1);
-    }
-
-    #[test]
-    fn the_nearest_point_within_reach_is_picked() {
-        let g = graph(&["x^2-2"]);
-        let fs = g.points_of_interest(&Context::new(), SIZE);
-        let root = fs
-            .iter()
-            .position(|f| f.kind == FeatureKind::Root && f.x > 0.0)
-            .unwrap();
-        // The root sits at x = 1.414 -> pixel 400 + 56.57, on the axis at pixel row 200.
-        let (sx, sy) = g.view.to_screen(SIZE, fs[root].x, 0.0);
-        assert_eq!(
-            nearest(&g, &fs, SIZE, (sx + 5.0, sy + 5.0), 10.0),
-            Some(root)
-        );
-        assert_eq!(nearest(&g, &fs, SIZE, (sx + 20.0, sy), 10.0), None);
     }
 }

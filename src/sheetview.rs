@@ -2,44 +2,98 @@
 
 use cairn_core::sheets::{self, SheetInfo};
 use chrono::TimeZone;
-use cosmic::iced::{Alignment, Length};
-use cosmic::widget::{self, button, column, container, icon, row, text};
+use cosmic::iced::Length;
+use cosmic::widget::{self, button, column, container, icon, menu, row, text};
 use cosmic::{Element, theme};
+use cosmic_ext_parts::sidebar;
 
-use crate::app::{App, Message};
-use crate::fl;
+use crate::app::{App, Message, SHEET_SEARCH};
+use crate::keymap::MenuAction;
+use crate::{fl, measure};
 
 /// The sidebar's width.
-const WIDTH: f32 = 230.0;
+const WIDTH: f32 = 240.0;
+/// The room for rows in the drawer of a narrow window.
+const DRAWER_W: f32 = 300.0;
 
-/// "Today 14:05", or "Dec 17".
-fn when(secs: u64) -> String {
+/// "Today 14:05", or "Dec 17" ("17 Dec" where the day comes first).
+fn when(secs: u64, month_first: bool) -> String {
     let Some(t) = chrono::Local.timestamp_opt(secs as i64, 0).single() else {
         return String::new();
     };
     if t.date_naive() == chrono::Local::now().date_naive() {
         fl!("sheet-updated-today", time = t.format("%H:%M").to_string())
     } else {
-        t.format("%b %-d").to_string()
+        let order = if month_first { "%b %-d" } else { "%-d %b" };
+        t.format(order).to_string()
     }
 }
 
-fn item<'a>(s: &SheetInfo, open: bool) -> Element<'a, Message> {
-    let face = column::with_capacity(2)
-        .push(text::body(s.name.clone()))
-        .push(text::caption(when(s.modified)));
-    button::custom(face)
-        .class(if open {
-            theme::Button::Standard
-        } else {
-            theme::Button::Text
-        })
-        .width(Length::Fill)
-        .on_press(Message::SheetOpen(s.name.clone()))
-        .into()
+fn item<'a>(app: &'a App, s: &SheetInfo, open: bool, width: f32) -> Element<'a, Message> {
+    let time = when(s.modified, app.month_first);
+    let sp = theme::spacing();
+    let body = |t: &str| measure::width(t, measure::BODY, cosmic::font::default());
+    // The panel's and the row's sides.
+    let room = width - 2.0 * f32::from(sp.space_xxs) - 2.0 * f32::from(sp.space_s);
+    let with_time = room
+        - f32::from(sp.space_xxs)
+        - measure::width(&time, measure::CAPTION, cosmic::font::default());
+    // A long name takes the time's place, and loses its middle before its end.
+    let timed = body(&s.name) <= with_time;
+    let name = fit_middle(&s.name, room, body);
+    let mut row = sidebar::row(name, Message::SheetOpen(s.name.clone())).open(open);
+    if timed {
+        row = row.trail(text::caption(time));
+    }
+    // A right click opens the sheet, so the menu that follows acts on the one clicked.
+    let row =
+        widget::mouse_area(Element::from(row)).on_right_press(Message::SheetOpen(s.name.clone()));
+    let entry = |a: MenuAction, label: String| menu::Item::Button(label, None, a);
+    let pin = if app.calc.settings().pinned.contains(&s.name) {
+        fl!("sheet-unpin")
+    } else {
+        fl!("sheet-pin")
+    };
+    let entries = vec![
+        entry(MenuAction::Rename, fl!("menu-rename")),
+        entry(MenuAction::Pin, pin),
+        entry(MenuAction::Delete, fl!("sheet-delete")),
+    ];
+    let row = widget::context_menu(row, Some(menu::items(app.menu_keybinds(), entries)))
+        .window_id(
+            app.core_ref()
+                .main_window_id()
+                .unwrap_or(cosmic::iced::window::Id::RESERVED),
+        )
+        .on_surface_action(Message::Surface);
+    // The whole of a name the row may cut short.
+    widget::tooltip(
+        row,
+        text::body(s.name.clone()),
+        widget::tooltip::Position::Bottom,
+    )
+    .into()
 }
 
-/// The list as a card beside the text, or, in a drawer, without its own card and scrolling.
+/// `name` within `room` as `width` measures it: whole, or its start and end around an ellipsis.
+fn fit_middle(name: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
+    if width(name) <= room {
+        return name.to_string();
+    }
+    let chars: Vec<char> = name.chars().collect();
+    let cut = |keep: usize| -> String {
+        let head: String = chars[..keep.div_ceil(2)].iter().collect();
+        let tail: String = chars[chars.len() - keep / 2..].iter().collect();
+        format!("{}…{}", head.trim_end(), tail.trim_start())
+    };
+    let keep = (2..chars.len())
+        .rev()
+        .find(|&keep| width(&cut(keep)) <= room)
+        .unwrap_or(2);
+    cut(keep)
+}
+
+/// The list as a sidebar beside the text, or, in a drawer, as rows that scroll with it.
 pub fn view(app: &App, in_drawer: bool) -> Element<'_, Message> {
     let sp = theme::spacing();
     let current = app.calc.settings().sheet.as_str();
@@ -48,27 +102,29 @@ pub fn view(app: &App, in_drawer: bool) -> Element<'_, Message> {
     let (top, rest) = sheets::arrange(shown, pinned_names);
     let is_pinned = pinned_names.iter().any(|p| p == current);
 
-    let head = row::with_capacity(2)
-        .align_y(Alignment::Center)
-        .push(text::heading(fl!("sheets")).width(Length::Fill))
-        .push(
-            button::icon(icon::from_name("list-add-symbolic"))
-                .on_press(Message::SheetNew)
-                .tooltip(fl!("sheet-new")),
-        );
-    let mut list = column::with_capacity(top.len() + rest.len() + 2).spacing(sp.space_xxxs);
+    let width = if in_drawer { DRAWER_W } else { WIDTH };
+    let item = |s: &SheetInfo| item(app, s, s.name == current, width);
+    let mut search = widget::search_input(fl!("sheet-search"), app.sheet_query.as_str())
+        .id(widget::Id::new(SHEET_SEARCH))
+        .on_input(Message::SheetQuery);
+    if !app.sheet_query.is_empty() {
+        search = search.on_clear(Message::SheetQuery(String::new()));
+    }
+    let mut rows: Vec<Element<'_, Message>> = vec![search.into()];
     if !top.is_empty() {
-        list = list.push(text::caption_heading(fl!("sheet-pinned")));
-        for s in &top {
-            list = list.push(item(s, s.name == current));
+        rows.push(sidebar::heading(fl!("sheet-pinned")));
+        rows.extend(top.iter().map(item));
+        if !rest.is_empty() {
+            rows.push(sidebar::heading(fl!("sheet-recent")));
         }
-        list = list.push(text::caption_heading(fl!("sheet-recent")));
     }
-    for s in &rest {
-        list = list.push(item(s, s.name == current));
-    }
+    rows.extend(rest.iter().map(item));
     if top.is_empty() && rest.is_empty() {
-        list = list.push(text::caption(fl!("sheet-none")));
+        rows.push(
+            container(text::body(fl!("no-results")))
+                .padding([sp.space_xxs, sp.space_s])
+                .into(),
+        );
     }
     let actions = row::with_capacity(3)
         .spacing(sp.space_xxs)
@@ -95,28 +151,11 @@ pub fn view(app: &App, in_drawer: bool) -> Element<'_, Message> {
                 .on_press(Message::DeleteSheet)
                 .tooltip(fl!("sheet-delete")),
         );
-    let mut search = widget::search_input(fl!("sheet-search"), app.sheet_query.as_str())
-        .on_input(Message::SheetQuery);
-    if !app.sheet_query.is_empty() {
-        search = search.on_clear(Message::SheetQuery(String::new()));
-    }
-    let mut col = column::with_capacity(4)
-        .spacing(sp.space_xs)
-        .push(head)
-        .push(search);
-    col = if in_drawer {
-        col.push(list)
-    } else {
-        col.push(widget::scrollable(list).height(Length::Fill))
-    };
-    let col = col.push(actions);
     if in_drawer {
-        return col.into();
+        return column::with_children(rows)
+            .spacing(sp.space_xxs)
+            .push(actions)
+            .into();
     }
-    container(col)
-        .padding(sp.space_s)
-        .width(Length::Fixed(WIDTH))
-        .height(Length::Fill)
-        .class(theme::Container::Card)
-        .into()
+    sidebar::panel(rows, Some(actions.into()), Length::Fixed(WIDTH), false)
 }

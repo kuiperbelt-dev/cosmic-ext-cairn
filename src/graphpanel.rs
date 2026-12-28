@@ -218,7 +218,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let s = app.calc.settings();
     let plot = canvas::Canvas::new(Plot {
         graph: &app.graph,
-        angle: s.angle.engine(),
+        angle: s.graph_angle.engine(),
         selected: app.graph_selected,
         known_size: app.graph_edit.size,
     })
@@ -231,8 +231,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .align_x(Alignment::End)
             .into(),
     ]);
-    let angle =
-        |label: String, a: AngleChoice| choice(label, s.angle == a, Message::SetAngle(a), sp);
+    let angle = |label: String, a: AngleChoice| {
+        choice(label, s.graph_angle == a, Message::SetGraphAngle(a), sp)
+    };
     let angles = widget::flex_row(vec![
         text::body(fl!("angles")).into(),
         angle(fl!("angle-degrees"), AngleChoice::Degrees),
@@ -253,7 +254,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .class(theme::Container::Card);
-    let body: Element<'_, Message> = if app.width < BESIDE_W {
+    let body: Element<'_, Message> = if app.content_w() < BESIDE_W {
         // The plot first; the functions and the controls scroll under it.
         let under = column::with_capacity(3)
             .spacing(sp.space_xs)
@@ -283,6 +284,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .into()
     };
     container(body)
-        .padding([0, sp.space_s, sp.space_xs, sp.space_s])
+        .padding([0, sp.space_xxs, sp.space_xs, sp.space_xxs])
         .into()
 }

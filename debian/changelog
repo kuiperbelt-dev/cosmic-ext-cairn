@@ -1,3 +1,11 @@
+cosmic-ext-cairn (0.1.4) unstable; urgency=medium
+
+  * The shared look: drawer beside the content, sidebar for the sheets, a
+    "+ New" button, the December COSMIC toolkit.
+  * About has a link to send feedback.
+
+ -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Mon, 28 Dec 2026 10:00:00 -0500
+
 cosmic-ext-cairn (0.1.3) unstable; urgency=medium
 
   * Right answers when a term multiplied or divided by a percentage is

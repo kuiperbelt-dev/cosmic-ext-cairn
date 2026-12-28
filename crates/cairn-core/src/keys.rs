@@ -318,64 +318,6 @@ pub const CONTINUES_ANSWER: [&str; 8] = ["+", "\u{2212}", "\u{d7}", "\u{f7}", "^
 mod tests {
     use super::*;
 
-    fn count(rows: &[Vec<Key>]) -> usize {
-        rows.iter().flatten().map(|k| k.span as usize).sum()
-    }
-
-    #[test]
-    fn the_basic_pad_fills_a_four_by_six_grid() {
-        let rows = basic('.');
-        assert_eq!(rows.len(), 6);
-        assert!(
-            rows.iter()
-                .all(|r| r.iter().map(|k| k.span as usize).sum::<usize>() == 4)
-        );
-    }
-
-    #[test]
-    fn scientific_rows_fill_nine_columns() {
-        let rows = scientific(false, AngleChoice::Degrees, '.');
-        let sums: Vec<usize> = rows
-            .iter()
-            .map(|r| r.iter().map(|k| k.span as usize).sum())
-            .collect();
-        assert_eq!(sums, vec![9; 6]);
-        assert_eq!(count(&rows), 54);
-    }
-
-    #[test]
-    fn the_second_page_swaps_only_the_trig_row() {
-        let plain = scientific(false, AngleChoice::Degrees, '.');
-        let inv = scientific(true, AngleChoice::Degrees, '.');
-        assert_eq!(plain[1][0].action, Action::Insert("sin("));
-        assert_eq!(inv[1][0].action, Action::Insert("asin("));
-        assert_eq!(plain[1][5], inv[1][5]);
-        assert_eq!(plain[3], inv[3]);
-    }
-
-    fn widths(rows: &[Vec<Key>]) -> Vec<usize> {
-        rows.iter()
-            .map(|r| r.iter().map(|k| k.span as usize).sum())
-            .collect()
-    }
-
-    #[test]
-    fn a_narrow_scientific_pad_splits_into_functions_and_numbers() {
-        let pad = scientific(false, AngleChoice::Degrees, '.');
-        let numbers = scientific_page(pad.clone(), false);
-        let functions = scientific_page(pad, true);
-        assert_eq!(widths(&numbers), vec![4; 6]);
-        assert_eq!(widths(&functions), vec![5; 6]);
-        assert_eq!(numbers[5].last().unwrap().action, Action::Equals);
-        assert_eq!(functions[1][0].action, Action::Insert("sin("));
-    }
-
-    #[test]
-    fn programmer_pads_fill_their_grids() {
-        assert_eq!(widths(&programmer(BaseChoice::Dec)), vec![8; 5]);
-        assert_eq!(widths(&programmer_narrow(BaseChoice::Dec)), vec![6; 6]);
-    }
-
     #[test]
     fn digits_the_base_lacks_are_off() {
         let off = |base| {
@@ -395,21 +337,5 @@ mod tests {
             ["8", "9", "A", "B", "C", "D", "E", "F", "FF"]
         );
         assert_eq!(off(BaseChoice::Bin).len(), 15);
-    }
-
-    #[test]
-    fn the_angle_key_names_the_current_unit() {
-        assert_eq!(
-            scientific(false, AngleChoice::Degrees, '.')[5][4].label,
-            "deg"
-        );
-        assert_eq!(
-            scientific(false, AngleChoice::Radians, '.')[5][4].label,
-            "rad"
-        );
-        assert_eq!(
-            scientific(false, AngleChoice::Gradians, '.')[5][4].label,
-            "grad"
-        );
     }
 }

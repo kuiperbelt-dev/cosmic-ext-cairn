@@ -7,21 +7,25 @@ use cosmic::iced::core::text::Wrapping;
 use cosmic::iced::{Alignment, Length};
 use cosmic::widget::{self, button, column, container, icon, row, text};
 use cosmic::{Element, theme};
+use cosmic_ext_parts::empty;
 
 use crate::app::{App, Message};
 use crate::fl;
 use crate::view::one_line;
+
+/// The height of "No history" in a drawer.
+const EMPTY_H: f32 = 240.0;
 
 /// A result as the history writes it: a date in its short form, which leaves the expression room.
 fn written(result: &str) -> String {
     short_date(result).unwrap_or_else(|| pretty_exponent(result))
 }
 
-fn day_heading(l: DayLabel) -> String {
+fn day_heading(l: DayLabel, month_first: bool) -> String {
     match l {
         DayLabel::Today => fl!("history-today"),
         DayLabel::Yesterday => fl!("history-yesterday"),
-        DayLabel::Date(d) => format!("{:04}-{:02}-{:02}", d.year, d.month, d.day),
+        DayLabel::Date(d) => cairn_core::dates::written(d.year, d.month, d.day, month_first),
     }
 }
 
@@ -97,18 +101,28 @@ pub fn list(app: &App, scrolls: bool) -> Element<'_, Message> {
     }
     let now = crate::now();
     let shown = h.search(&app.history_query);
+    if h.entries().is_empty() {
+        let page = empty::page("document-open-recent-symbolic", fl!("history-empty")).view();
+        // A drawer scrolls, so there is no height to fill there.
+        let height = if scrolls {
+            Length::Fill
+        } else {
+            Length::Fixed(EMPTY_H)
+        };
+        return col.push(container(page).height(height)).into();
+    }
     let mut list = column::with_capacity(shown.len() + 4).spacing(sp.space_xxs);
     if shown.is_empty() {
-        let msg = if h.entries().is_empty() {
-            fl!("history-empty")
-        } else {
-            fl!("history-no-match")
-        };
-        list = list.push(text::body(msg));
+        list = list.push(text::body(fl!("no-results")));
     }
     for (label, idxs) in h.groups(&shown, now, &crate::offset_at) {
         list = list.push(
-            container(text::caption_heading(day_heading(label))).padding([sp.space_xs, 0, 0, 0]),
+            container(text::caption_heading(day_heading(label, app.month_first))).padding([
+                sp.space_xs,
+                0,
+                0,
+                0,
+            ]),
         );
         for i in idxs {
             let e = &h.entries()[i];

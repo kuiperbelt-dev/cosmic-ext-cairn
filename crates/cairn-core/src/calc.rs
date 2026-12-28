@@ -1,7 +1,8 @@
 //! The calculator line: what is typed, what it works out to, and the history of what was committed.
 //! All math goes through `calc_engine`.
 
-use calc_engine::{Answer, Context, ErrorKind, Locale, Notation, Options, Rates, evaluate};
+use crate::dates;
+use calc_engine::{Answer, Context, ErrorKind, Kind, Locale, Notation, Options, Rates, evaluate};
 
 use crate::history::{History, HistoryEntry};
 use crate::keys::{Action, CONTINUES_ANSWER};
@@ -24,6 +25,8 @@ pub struct Display {
     pub result: Option<ResultText>,
     /// Why Enter found no answer.
     pub error: Option<String>,
+    /// Why a finished expression has no answer: what stands where the answer would.
+    pub why: Option<String>,
     /// The last answer, as text.
     pub ans: Option<String>,
     /// The result in plain notation, when the chosen notation writes it differently.
@@ -46,6 +49,8 @@ struct Committed {
 pub struct Calc {
     settings: Settings,
     locale: Locale,
+    /// Whether a date answer is written "December 25" rather than "25 December".
+    month_first: bool,
     ctx: Context,
     entry: String,
     committed: Option<Committed>,
@@ -88,6 +93,56 @@ pub fn engine_text(expr: &str) -> String {
     out
 }
 
+/// The answer to an expression, or why it has none; `Err(None)` for text that is not math.
+fn work_out(expr: &str, ctx: &Context) -> Result<Answer, Option<String>> {
+    match evaluate(&engine_text(expr), ctx) {
+        Ok(a) if !is_real(expr, &a) => Err(Some("Not a real number".to_string())),
+        Ok(a) => Ok(a),
+        Err(e) if e.kind == ErrorKind::NotMath => Err(None),
+        Err(e) => Err(Some(e.message).filter(|m| !m.is_empty())),
+    }
+}
+
+/// False for a complex number that comes out of real ones, as `sqrt(-1)` does. One that was typed with `i` stays,
+/// and so does one from a root or power that also has a real value (`cbrt(-8)`).
+fn is_real(expr: &str, a: &Answer) -> bool {
+    let imaginary = a.text.strip_suffix('i').is_some_and(|t| {
+        t.chars()
+            .last()
+            .is_none_or(|c| c.is_ascii_digit() || c == ' ' || c == '-')
+    });
+    let typed = expr
+        .split(|c: char| !c.is_alphabetic())
+        .any(|word| word == "i");
+    !(a.kind == Kind::Other && imaginary && !typed && !expr.contains("cbrt") && !expr.contains('^'))
+}
+
+/// Whether nothing is missing at the end: an expression still being typed is not told what is wrong with it.
+fn is_finished(expr: &str) -> bool {
+    const FUNCTIONS: [&str; 13] = [
+        "abs", "acos", "ans", "asin", "atan", "cbrt", "cos", "exp", "ln", "log", "sin", "sqrt",
+        "tan",
+    ];
+    const JOINING: [&str; 6] = ["as", "in", "mod", "of", "per", "to"];
+    let expr = expr.trim_end();
+    if !expr.chars().any(|c| c.is_ascii_digit() || c == 'π')
+        || expr.matches('(').count() > expr.matches(')').count()
+        || expr.ends_with([
+            '+', '-', '\u{2212}', '*', '\u{d7}', '/', '\u{f7}', '^', '(', '.', ',', ':',
+        ])
+    {
+        return false;
+    }
+    let before = expr.trim_end_matches(char::is_alphabetic);
+    let word = &expr[before.len()..];
+    let after_a_sign = before
+        .trim_end()
+        .ends_with(['+', '-', '\u{2212}', '*', '\u{d7}', '/', '\u{f7}', '^', '(']);
+    // The start of a function's name.
+    let naming = after_a_sign && !word.is_empty() && FUNCTIONS.iter().any(|f| f.starts_with(word));
+    !naming && !JOINING.contains(&word)
+}
+
 /// The text the clipboard and the entry get for an answer: no grouping, and the decimal mark the locale writes and
 /// reads (`2,5` in a decimal-comma locale). Text that is not a plain number is left as shown.
 pub fn copy_text(a: &Answer, options: &Options) -> String {
@@ -97,6 +152,30 @@ pub fn copy_text(a: &Answer, options: &Options) -> String {
         mark if a.value.is_some() => text.replace('.', &mark.to_string()),
         _ => text,
     }
+}
+
+/// A pasted column or row as one sum: a plus goes between the pieces that have no sign there. None for text in one
+/// piece. The entry field drops line breaks and tabs, which would run 12 and 34 together into 1234.
+pub fn sum_of_lines(pasted: &str) -> Option<String> {
+    const SIGNS: [char; 8] = ['+', '-', '*', '/', '\u{d7}', '\u{f7}', '\u{2212}', '^'];
+    let mut pieces = pasted
+        .split(['\n', '\r', '\t'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty());
+    let mut sum = pieces.next()?.to_string();
+    let mut joined = false;
+    for piece in pieces {
+        joined = true;
+        if !sum.ends_with(SIGNS)
+            && !sum.ends_with('(')
+            && !piece.starts_with(SIGNS)
+            && !piece.starts_with(')')
+        {
+            sum.push('+');
+        }
+        sum.push_str(piece);
+    }
+    joined.then_some(sum)
 }
 
 /// An answer as the number it stands for, when it is one: a percentage is its fraction, a quantity with a unit
@@ -147,6 +226,7 @@ impl Calc {
         let mut calc = Calc {
             settings,
             locale,
+            month_first: false,
             ctx: Context::new(),
             entry: String::new(),
             committed: None,
@@ -189,6 +269,11 @@ impl Calc {
     /// Uses these currency rates from now on.
     pub fn set_rates(&mut self, rates: Rates) {
         self.ctx.set_rates(rates);
+        self.refresh();
+    }
+
+    pub fn set_month_first(&mut self, month_first: bool) {
+        self.month_first = month_first;
         self.refresh();
     }
 
@@ -368,7 +453,7 @@ impl Calc {
         }
         let expr = std::mem::take(&mut self.entry);
         let prev_ans = self.ctx.variable("ans").cloned();
-        match evaluate(&engine_text(&expr), &self.ctx) {
+        match work_out(&expr, &self.ctx) {
             Ok(answer) => {
                 let shown = self.render(&answer);
                 self.history.push(HistoryEntry {
@@ -381,13 +466,9 @@ impl Calc {
                 self.committed = Some(Committed { expr, prev_ans });
                 self.error = None;
             }
-            Err(e) => {
+            Err(why) => {
                 self.entry = expr;
-                self.error = Some(match e.kind {
-                    ErrorKind::NotMath => String::new(),
-                    _ => e.message,
-                })
-                .filter(|m| !m.is_empty());
+                self.error = why;
             }
         }
     }
@@ -426,12 +507,15 @@ impl Calc {
                 Some(u) => format!("{exact} {u}"),
                 None => exact.clone(),
             };
-            text = with_unit.clone();
+            text = match &a.unit {
+                Some(u) => format!("{} {u}", self.locale.write(exact)),
+                None => self.locale.write(exact),
+            };
             copy = with_unit.replace('.', &self.locale.decimal.to_string());
         }
         ResultText {
-            text,
-            copy,
+            text: dates::answer(&text, self.month_first),
+            copy: dates::answer(&copy, self.month_first),
             approximate: a.approximate,
         }
     }
@@ -460,7 +544,11 @@ impl Calc {
                     }
                 }
             }
-            if let Ok(a) = evaluate(&engine_text(&expr), &self.ctx) {
+            let outcome = work_out(&expr, &self.ctx);
+            if let Err(why) = &outcome {
+                d.why = why.clone().filter(|_| is_finished(&expr));
+            }
+            if let Ok(a) = outcome {
                 d.result = Some(self.render(&a));
                 d.value = plain_number(&a);
                 d.rates_date = a.rates_date.clone();
@@ -475,7 +563,10 @@ impl Calc {
             }
         }
         d.error = self.error.clone();
-        d.ans = self.ctx.variable("ans").map(|a| a.text.clone());
+        d.ans = self
+            .ctx
+            .variable("ans")
+            .map(|a| dates::answer(&a.text, self.month_first));
         self.display = d;
     }
 
@@ -536,6 +627,8 @@ mod tests {
         assert_eq!(c.history.entries()[0].result, "24");
         assert_eq!(c.history.entries()[0].at, 100);
         assert_eq!(c.display().ans.as_deref(), Some("24"));
+        c.apply(Clear, 0);
+        assert_eq!(c.display().result, None);
     }
 
     #[test]
@@ -551,6 +644,40 @@ mod tests {
         type_keys(&mut c, &["9"]);
         assert_eq!(c.entry(), "9");
         assert_eq!(result(&c), "9");
+    }
+
+    #[test]
+    fn an_exact_result_keeps_the_separators_and_copies_without_them() {
+        let mut c = calc();
+        c.update_settings(|s| s.exact = true);
+        c.set_entry("123456789*987654321");
+        assert_eq!(result(&c), "121,932,631,112,635,269");
+        assert_eq!(c.copy_result().as_deref(), Some("121932631112635269"));
+    }
+
+    #[test]
+    fn a_date_taken_from_the_history_is_read_again() {
+        let mut c = calc();
+        c.set_month_first(true);
+        c.set_entry("2026-12-24 + 1 week");
+        c.apply(Equals, 0);
+        c.apply(Clear, 0);
+        c.use_result(0);
+        assert_eq!(c.entry(), "Thursday, December 31, 2026");
+        assert_eq!(result(&c), "Thursday, December 31, 2026");
+    }
+
+    #[test]
+    fn a_date_answer_follows_the_desktops_order() {
+        let mut c = calc();
+        c.set_entry("2026-12-24 + 1 week");
+        assert_eq!(result(&c), "Thursday, 31 December 2026");
+        c.set_month_first(true);
+        assert_eq!(result(&c), "Thursday, December 31, 2026");
+        assert_eq!(
+            c.copy_result().as_deref(),
+            Some("Thursday, December 31, 2026")
+        );
     }
 
     #[test]
@@ -591,6 +718,49 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_expression_without_an_answer_says_why_at_once() {
+        for (typed, why) in [
+            ("10\u{f7}0", "Can't divide by zero"),
+            ("5 mi to kmm", "Unknown unit: kmm"),
+            ("sqrt(\u{2212}1)", "Not a real number"),
+        ] {
+            let mut c = calc();
+            c.set_entry(typed);
+            assert_eq!(c.display().why.as_deref(), Some(why), "{typed}");
+            assert!(c.display().result.is_none(), "{typed}");
+            c.apply(Equals, 0);
+            assert_eq!(c.display().error.as_deref(), Some(why), "{typed}");
+            assert!(c.history.entries().is_empty(), "{typed}");
+        }
+        for typed in ["cbrt(\u{2212}8)", "2\u{d7}i", "5 mi to km"] {
+            let mut c = calc();
+            c.set_entry(typed);
+            assert!(c.display().result.is_some(), "{typed}");
+        }
+    }
+
+    #[test]
+    fn an_expression_still_being_typed_says_nothing() {
+        for typed in [
+            "5+",
+            "(3",
+            "sin(",
+            "sqrt(\u{2212}",
+            "12\u{f7}(",
+            "2+s",
+            "2+sin",
+            "5 kg to",
+            "3.",
+            "s",
+            "sq",
+        ] {
+            let mut c = calc();
+            c.set_entry(typed);
+            assert_eq!(c.display().why, None, "{typed}");
+        }
+    }
+
+    #[test]
     fn open_parentheses_are_closed_for_the_result() {
         let mut c = calc();
         type_keys(&mut c, &["sqrt(", "1", "6"]);
@@ -604,7 +774,7 @@ mod tests {
         let mut c = calc();
         type_keys(&mut c, &["1", "\u{f7}", "0"]);
         c.apply(Equals, 0);
-        assert_eq!(c.display().error.as_deref(), Some("division by zero"));
+        assert_eq!(c.display().error.as_deref(), Some("Can't divide by zero"));
         assert!(c.history.entries().is_empty());
     }
 
@@ -639,36 +809,26 @@ mod tests {
         assert_eq!(result(&c), "-7");
         c.apply(Negate, 0);
         assert_eq!(c.entry(), "5+2");
-    }
-
-    #[test]
-    fn negate_after_equals_flips_the_answer() {
-        let mut c = calc();
-        type_keys(&mut c, &["4", "+", "1"]);
         c.apply(Equals, 0);
         c.apply(Negate, 0);
-        assert_eq!(result(&c), "-5");
+        assert_eq!(result(&c), "-7");
     }
 
     #[test]
-    fn clear_empties_everything_but_the_history() {
-        let mut c = calc();
-        type_keys(&mut c, &["4", "+", "1"]);
-        c.apply(Equals, 0);
-        c.apply(Clear, 0);
-        assert_eq!(c.display().expr, "");
-        assert!(c.display().result.is_none());
-        assert_eq!(c.history.entries().len(), 1);
-    }
-
-    #[test]
-    fn angle_mode_changes_trig() {
+    fn the_angle_key_cycles_and_changes_trig() {
+        use AngleChoice::{Degrees, Gradians, Radians};
         let mut c = calc();
         type_keys(&mut c, &["sin(", "3", "0", ")"]);
-        assert_eq!(result(&c), "0.5");
-        c.apply(ToggleAngle, 0);
-        assert_eq!(c.settings().angle, AngleChoice::Radians);
-        assert_eq!(result(&c), "-0.9880316241");
+        for (angle, shown) in [
+            (Degrees, "0.5"),
+            (Radians, "-0.9880316241"),
+            // sin(30 gradians) = sin(27 degrees)
+            (Gradians, "0.4539904997"),
+            (Degrees, "0.5"),
+        ] {
+            assert_eq!((c.settings().angle, result(&c)), (angle, shown.to_string()));
+            c.apply(ToggleAngle, 0);
+        }
     }
 
     #[test]
@@ -693,13 +853,6 @@ mod tests {
         assert_eq!(result(&c), "3.9857128e14");
         assert_eq!(c.display().normal.as_deref(), Some("398,571,280,000,000"));
         assert_eq!(c.copy_result().as_deref(), Some("3.9857128e14"));
-    }
-
-    #[test]
-    fn a_minus_sign_after_an_exponent_mark_is_read_as_part_of_the_number() {
-        let mut c = calc();
-        c.set_entry("2e\u{2212}3\u{d7}1000");
-        assert_eq!(result(&c), "2");
     }
 
     #[test]
@@ -754,33 +907,6 @@ mod tests {
         assert_eq!(c.copy_expression().as_deref(), Some("1000\u{d7}1000"));
     }
 
-    #[test]
-    fn the_angle_key_cycles_through_degrees_radians_and_gradians() {
-        let mut c = calc();
-        let mut seen = vec![c.settings().angle];
-        for _ in 0..3 {
-            c.apply(ToggleAngle, 0);
-            seen.push(c.settings().angle);
-        }
-        assert_eq!(
-            seen,
-            vec![
-                AngleChoice::Degrees,
-                AngleChoice::Radians,
-                AngleChoice::Gradians,
-                AngleChoice::Degrees
-            ]
-        );
-    }
-
-    #[test]
-    fn gradians_read_a_right_angle_as_one_hundred() {
-        let mut c = calc();
-        c.update_settings(|s| s.angle = AngleChoice::Gradians);
-        type_keys(&mut c, &["sin(", "1", "0", "0"]);
-        assert_eq!(result(&c), "1");
-    }
-
     fn press_label(c: &mut Calc, label: &str) {
         let pad = crate::keys::scientific(false, AngleChoice::Radians, '.');
         let key = pad.iter().flatten().find(|k| k.label == label).unwrap();
@@ -805,20 +931,11 @@ mod tests {
         press_label(&mut c, "3");
         assert_eq!(c.entry(), "2e\u{2212}3");
         assert_eq!(result(&c), "0.002");
-    }
 
-    #[test]
-    fn the_e_key_alone_or_after_an_operator_is_just_e() {
-        let mut c = calc();
-        press_label(&mut c, "e");
-        assert_eq!(c.entry(), "e");
         c.apply(Clear, 0);
         press_label(&mut c, "(");
         press_label(&mut c, "e");
-        assert_eq!(c.entry(), "(e");
-        press_label(&mut c, ")");
-        press_label(&mut c, "e");
-        assert_eq!(c.entry(), "(e)\u{d7}e");
+        assert_eq!(c.entry(), "(e", "after an operator e is just e");
     }
 
     fn german() -> Calc {
@@ -834,46 +951,18 @@ mod tests {
     }
 
     #[test]
-    fn the_decimal_key_writes_the_locales_mark() {
-        let mut c = calc();
-        press_pad(&mut c, &["2", ".", "5"]);
-        assert_eq!(c.entry(), "2.5");
-        let mut g = german();
-        press_pad(&mut g, &[",", "5"]);
-        assert_eq!(g.entry(), ",5");
-        assert!(
-            crate::keys::basic(',')
-                .iter()
-                .flatten()
-                .all(|k| k.label != ".")
-        );
-    }
-
-    // The next three need an engine that reads input in the locale.
-    #[test]
-    fn german_keys_give_a_german_result_and_copy() {
+    fn a_german_calculator_types_reads_copies_and_recalls_with_the_comma() {
         let mut c = german();
         press_pad(&mut c, &["1", ",", "5", "+", "1"]);
         assert_eq!(result(&c), "2,5");
-        assert_eq!(c.copy_result().as_deref(), Some("2,5"));
-    }
-
-    #[test]
-    fn german_memory_recalls_with_the_comma() {
-        let mut c = german();
-        press_pad(&mut c, &["2", ",", "5"]);
-        c.apply(MemoryAdd, 0);
         c.apply(Clear, 0);
-        c.apply(MemoryRecall, 0);
-        assert_eq!(c.entry(), "2,5");
-    }
-
-    #[test]
-    fn a_german_thousand_is_read_as_a_thousand_and_copied_without_grouping() {
-        let mut c = german();
         c.type_text("1.000+1,5");
         assert_eq!(result(&c), "1.001,5");
         assert_eq!(c.copy_result().as_deref(), Some("1001,5"));
+        c.apply(MemoryAdd, 0);
+        c.apply(Clear, 0);
+        c.apply(MemoryRecall, 0);
+        assert_eq!(c.entry(), "1001,5");
     }
 
     #[test]
@@ -893,6 +982,10 @@ mod tests {
         assert_eq!(result(&c), "22");
         c.apply(MemoryClear, 0);
         assert_eq!(c.settings().memory, None);
+        // A quantity with a unit is not stored.
+        c.set_entry("5 km");
+        c.apply(MemoryAdd, 0);
+        assert_eq!(c.settings().memory, None);
     }
 
     #[test]
@@ -904,15 +997,6 @@ mod tests {
         c.apply(Clear, 0);
         c.apply(MemoryRecall, 0);
         assert_eq!(c.entry(), "0.1");
-    }
-
-    #[test]
-    fn memory_refuses_a_quantity_with_a_unit() {
-        let mut c = calc();
-        c.type_text("5 km");
-        assert_eq!(result(&c), "5 km");
-        c.apply(MemoryAdd, 0);
-        assert_eq!(c.settings().memory, None);
     }
 
     #[test]
@@ -929,30 +1013,23 @@ mod tests {
     }
 
     #[test]
-    fn memory_keys_do_nothing_without_a_result() {
-        let mut c = calc();
-        c.apply(MemoryAdd, 0);
-        assert_eq!(c.settings().memory, None);
-        c.apply(MemoryRecall, 0);
-        assert_eq!(c.entry(), "");
-    }
-
-    #[test]
-    fn recalled_memory_is_written_without_float_noise() {
-        let mut c = calc();
-        type_keys(&mut c, &["0", ".", "1", "+", "0", ".", "2"]);
-        c.apply(MemoryAdd, 0);
-        c.apply(Clear, 0);
-        c.apply(MemoryRecall, 0);
-        assert_eq!(c.entry(), "0.3");
-    }
-
-    #[test]
     fn currency_converts_with_the_given_rates() {
         let mut c = calc();
         c.set_entry("\u{20ac}100 in JPY");
         assert!(c.display().result.is_none());
         c.set_rates(Rates::from_pairs("2026-12-18", &[("JPY", 150.0)]));
         assert_eq!(result(&c), "15,000 JPY");
+    }
+
+    #[test]
+    fn a_pasted_column_is_added_up_and_one_line_is_left_alone() {
+        assert_eq!(sum_of_lines("12\n34\r\n56\n").as_deref(), Some("12+34+56"));
+        assert_eq!(sum_of_lines("12\t34").as_deref(), Some("12+34"));
+        assert_eq!(
+            sum_of_lines("100 +\n5\n-3\n*2").as_deref(),
+            Some("100 +5-3*2")
+        );
+        assert_eq!(sum_of_lines("1,234.50\n"), None);
+        assert_eq!(sum_of_lines(""), None);
     }
 }

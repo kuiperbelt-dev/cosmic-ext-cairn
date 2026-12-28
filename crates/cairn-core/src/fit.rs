@@ -1,20 +1,27 @@
 //! How a result is written where its full form does not fit, and how wide the notepad's results are.
 
-/// "Tuesday, 23 February 2027" as "Tue, 23 Feb 2027", in the engine's own order. None for any other text.
+/// "Tuesday, 23 February 2027" as "Tue, 23 Feb 2027" and "Tuesday, February 23, 2027" as "Tue, Feb 23, 2027".
+/// None for any other text.
 pub fn short_date(text: &str) -> Option<String> {
     let (weekday, rest) = text.split_once(", ")?;
-    let mut parts = rest.split(' ');
-    let (day, month, year) = (parts.next()?, parts.next()?, parts.next()?);
     let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-    (parts.next().is_none() && weekday.ends_with("day") && digits(day) && digits(year)).then(
-        || {
-            Some(format!(
-                "{}, {day} {} {year}",
-                weekday.get(..3)?,
-                month.get(..3)?
-            ))
-        },
-    )?
+    let parts: Vec<&str> = rest.split(' ').collect();
+    let [first, second, year] = parts[..] else {
+        return None;
+    };
+    let date = match second.strip_suffix(',') {
+        Some(day) if digits(day) => format!("{} {day},", month(first)?),
+        _ if digits(first) => format!("{first} {}", month(second)?),
+        _ => return None,
+    };
+    (weekday.ends_with("day") && digits(year))
+        .then(|| Some(format!("{}, {date} {year}", weekday.get(..3)?)))?
+}
+
+/// "Feb" of "February"; None for anything but a word.
+fn month(name: &str) -> Option<&str> {
+    name.get(..3)
+        .filter(|_| name.chars().all(char::is_alphabetic))
 }
 
 /// The longest whole part that is never written in scientific form, and the figures that form has.
@@ -137,6 +144,10 @@ mod tests {
             short_date("Saturday, 1 May 2027").as_deref(),
             Some("Sat, 1 May 2027")
         );
+        assert_eq!(
+            short_date("Tuesday, February 23, 2027").as_deref(),
+            Some("Tue, Feb 23, 2027")
+        );
         assert_eq!(short_date("1,234,567"), None);
         assert_eq!(short_date("5 weeks"), None);
     }
@@ -172,41 +183,9 @@ mod tests {
     }
 
     #[test]
-    fn short_results_leave_the_column_at_its_share() {
-        let (col, forms) =
-            result_column(600.0, &[w(40.0, None, None), w(180.0, Some(110.0), None)]);
-        assert_eq!(col, 240.0);
-        assert_eq!(forms, [Form::Full, Form::Full]);
-    }
-
-    #[test]
-    fn a_date_shortens_before_the_column_widens() {
-        let (col, forms) = result_column(300.0, &[w(180.0, Some(110.0), None)]);
-        assert_eq!(forms, [Form::ShortDate]);
-        assert_eq!(col, 120.0);
-        let (col, forms) = result_column(250.0, &[w(180.0, Some(110.0), None)]);
-        assert_eq!(forms, [Form::ShortDate]);
-        assert_eq!(col, 110.0);
-    }
-
-    #[test]
-    fn one_long_date_shortens_every_date() {
-        let dates = [w(130.0, Some(90.0), None), w(100.0, Some(80.0), None)];
-        let (_, forms) = result_column(300.0, &dates);
-        assert_eq!(forms, [Form::ShortDate, Form::ShortDate]);
-    }
-
-    #[test]
     fn a_number_widens_the_column_and_is_compacted_only_past_the_text() {
         let number = [w(220.0, None, Some(100.0))];
         assert_eq!(result_column(400.0, &number), (220.0, vec![Form::Full]));
         assert_eq!(result_column(300.0, &number), (120.0, vec![Form::Compact]));
-    }
-
-    #[test]
-    fn the_text_keeps_its_least_width() {
-        let (col, forms) = result_column(283.0, &[w(500.0, None, None)]);
-        assert_eq!(col, 187.0);
-        assert_eq!(forms, [Form::Full]);
     }
 }

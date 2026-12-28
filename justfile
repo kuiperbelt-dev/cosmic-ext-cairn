@@ -1,5 +1,5 @@
 name := 'cosmic-ext-cairn'
-export APPID := 'io.github.prestonbrown.cosmic_ext_cairn'
+export APPID := 'dev.kuiperbelt.Cairn'
 
 rootdir := ''
 prefix := '/usr'
@@ -14,6 +14,11 @@ third-party-dst := base-dir / 'share' / 'doc' / name / 'THIRD-PARTY-LICENSES.md'
 
 desktop-src := 'res' / (APPID + '.desktop')
 desktop-dst := base-dir / 'share' / 'applications' / (APPID + '.desktop')
+
+# The hidden entry under the ID up to version 0.1.3.
+before := 'io.github.prestonbrown.cosmic_ext_cairn.desktop'
+before-src := 'res' / 'before' / before
+before-dst := base-dir / 'share' / 'applications' / before
 
 metainfo-src := 'res' / (APPID + '.metainfo.xml')
 metainfo-dst := base-dir / 'share' / 'metainfo' / (APPID + '.metainfo.xml')
@@ -50,6 +55,7 @@ fmt:
 install:
     install -Dm0755 {{bin-src}} {{bin-dst}}
     install -Dm0644 {{desktop-src}} {{desktop-dst}}
+    install -Dm0644 {{before-src}} {{before-dst}}
     install -Dm0644 {{metainfo-src}} {{metainfo-dst}}
     install -Dm0644 {{man-src}} {{man-dst}}
     install -Dm0644 {{icon-src}} {{icon-dst}}
@@ -57,7 +63,7 @@ install:
     install -Dm0644 THIRD-PARTY-LICENSES.md {{third-party-dst}}
 
 uninstall:
-    rm -f {{bin-dst}} {{desktop-dst}} {{metainfo-dst}} {{man-dst}} {{icon-dst}} {{icon-symbolic-dst}} {{third-party-dst}}
+    rm -f {{bin-dst}} {{desktop-dst}} {{before-dst}} {{metainfo-dst}} {{man-dst}} {{icon-dst}} {{icon-symbolic-dst}} {{third-party-dst}}
 
 # Rewrites THIRD-PARTY-LICENSES.md and fails if a crate's license does not fit GPL-3.0-or-later.
 third-party:

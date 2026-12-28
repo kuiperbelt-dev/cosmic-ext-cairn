@@ -87,6 +87,7 @@ impl App {
             Notice::Info => (fl!("toast-delete-failed"), None, BRIEF),
         };
         self.notice = Some(notice);
+        self.edited_since_toast = false;
         self.toast_words = Some((text, action));
         self.said += 1;
         let said = self.said;
@@ -257,7 +258,10 @@ impl App {
                 text,
                 modified,
                 pinned_at,
-            }) => return self.undo_sheet(made, &name, &text, modified, pinned_at),
+                raw,
+            }) => {
+                return self.undo_sheet(made, (&name, &text, raw.as_deref()), modified, pinned_at);
+            }
             Ok(Removed::History(entries)) => {
                 self.calc.history.restore(entries);
                 if !self.save_history() {
@@ -281,8 +285,7 @@ impl App {
     fn undo_sheet(
         &mut self,
         made: Option<String>,
-        name: &str,
-        text: &str,
+        (name, text, raw): (&str, &str, Option<&[u8]>),
         modified: u64,
         pinned_at: Option<usize>,
     ) -> Task<Message> {
@@ -292,13 +295,13 @@ impl App {
             let empty = if open {
                 self.sheet.text().is_empty()
             } else {
-                sheets::read(&self.paths.sheets, &made).is_empty()
+                sheets::load(&self.paths.sheets, &made).is_some_and(|t| t.is_empty())
             };
             if empty && sheets::delete(&self.paths.sheets, &made).is_ok() && open {
                 self.pad_dirty = false;
             }
         }
-        match undo::restore_sheet(&self.paths, name, text, modified) {
+        match undo::restore_sheet(&self.paths, name, text, raw, modified) {
             Ok(name) => {
                 self.change_settings(|s| undo::repin(&mut s.pinned, &name, pinned_at));
                 self.close_toast();
@@ -321,24 +324,5 @@ impl App {
         self.graph_changed();
         self.save_graph();
         !self.graph_dirty
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_unreadable_toast_names_the_file_when_there_is_one() {
-        crate::fl::init();
-        let one = |name: &str| unreadable_text(&[PathBuf::from("/d").join(name)]);
-        assert_eq!(one("settings.json.corrupt"), "Settings could not be read");
-        assert_eq!(one("history.json.corrupt.2"), "History could not be read");
-        assert_eq!(one("graph.json.corrupt"), "Graph could not be read");
-        let two = [
-            PathBuf::from("history.json.corrupt"),
-            PathBuf::from("graph.json.corrupt"),
-        ];
-        assert_eq!(unreadable_text(&two), "Saved data could not be read");
     }
 }

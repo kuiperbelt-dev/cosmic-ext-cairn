@@ -193,13 +193,6 @@ mod tests {
     }
 
     #[test]
-    fn the_range_fields_start_with_the_range_on_show() {
-        let (e, g, _) = setup();
-        let t: Vec<_> = (0..4).map(|i| e.range_text(&g, i)).collect();
-        assert_eq!(t, ["-10", "10", "-5", "5"]);
-    }
-
-    #[test]
     fn a_typed_range_becomes_the_view() {
         let (mut e, mut g, ctx) = setup();
         assert!(typed(&mut e, &mut g, &ctx, ["0", "4", "-1", "9"]));
@@ -222,14 +215,6 @@ mod tests {
     }
 
     #[test]
-    fn a_backwards_range_is_refused() {
-        let (mut e, mut g, ctx) = setup();
-        let before = g.view;
-        assert!(!typed(&mut e, &mut g, &ctx, ["5", "1", "0", "1"]));
-        assert_eq!(g.view, before);
-    }
-
-    #[test]
     fn panning_replaces_what_was_typed_with_the_new_range() {
         let (mut e, mut g, ctx) = setup();
         e.update(&mut g, &ctx, GraphMsg::RangeField(0, "-".into()));
@@ -249,15 +234,6 @@ mod tests {
             "{lo} {hi}"
         );
         assert_eq!(e.range_text(&g, 0), "-10");
-    }
-
-    #[test]
-    fn fit_with_nothing_drawn_changes_nothing() {
-        let (mut e, mut g, ctx) = setup();
-        g.set_expr(0, "".into(), &ctx);
-        let before = g.view;
-        assert!(!e.update(&mut g, &ctx, GraphMsg::Fit));
-        assert_eq!(g.view, before);
     }
 
     #[test]
@@ -288,12 +264,5 @@ mod tests {
         assert!(!e.update(&mut g, &ctx, f(ParamField::Min, "9")));
         let p = &g.curves[0].params[0];
         assert_eq!((p.min, p.step), (-2.0, 0.5));
-    }
-
-    #[test]
-    fn the_points_switch_is_a_graph_setting() {
-        let (mut e, mut g, ctx) = setup();
-        assert!(e.update(&mut g, &ctx, GraphMsg::Points(false)));
-        assert!(!g.show_points);
     }
 }

@@ -8,19 +8,22 @@ use cairn_core::fit::{Form, Widths, compact_number, result_column, short_date};
 use cosmic::iced::advanced::text::{Highlighter, highlighter::Format};
 use cosmic::iced::font::{Style, Weight};
 use cosmic::iced::widget::text::{LineHeight, Wrapping};
-use cosmic::iced::widget::text_editor::{self, Status};
+use cosmic::iced::widget::text_editor::{self, Binding, KeyPress, Status};
 use cosmic::iced::{Alignment, Font, Length, Pixels};
 use cosmic::widget::{self, column, container, mouse_area, row, text};
 use cosmic::{Element, Theme, theme};
 
 use crate::app::{App, Message};
+use crate::long_date;
+use crate::nowheel::NoWheel;
 use crate::toastview::{self, Spot};
 use crate::{fl, measure, sheetview};
+use cosmic_ext_parts::empty;
 
 /// The height of one line: the body text preset's line height, so the editor and the results stay level.
 pub const LINE_H: f32 = 21.0;
 /// The narrowest window that shows the list of sheets beside the text.
-const SHEETS_W: f32 = 700.0;
+pub(crate) const SHEETS_W: f32 = 700.0;
 
 type LineSpans = Vec<(Range<usize>, SpanKind)>;
 
@@ -123,6 +126,14 @@ fn format(kind: &SpanKind, theme: &Theme) -> Format<Font> {
     }
 }
 
+/// The editor's keys. While Ctrl, Alt or Super is down a key is a shortcut and writes nothing. AltGr is none of
+/// these, and what a dead key composes does not come through here.
+fn binding(press: KeyPress) -> Option<Binding<Message>> {
+    let m = press.modifiers;
+    let shortcut = m.control() || m.alt() || m.logo();
+    Binding::from_key_press(press).filter(|b| !(shortcut && matches!(b, Binding::Insert(_))))
+}
+
 /// No box around the text: the card is the page.
 fn editor_style(t: &Theme, _: Status) -> text_editor::Style {
     let c = t.cosmic();
@@ -139,20 +150,43 @@ fn editor_style(t: &Theme, _: Status) -> text_editor::Style {
 
 /// A line's result as the column shows it.
 struct Shown {
-    text: String,
+    /// The result, or nothing on a line that has none to show.
+    text: Option<String>,
     form: Form,
+    /// What is said in the warning color before the result.
+    mark: Option<String>,
+}
+
+/// What a line's result column says besides the result.
+fn mark_of(row: &cairn_core::Row) -> Option<String> {
+    if row.failed && !row.is_total {
+        return Some(fl!("pad-not-worked-out"));
+    }
+    let mut said = Vec::new();
+    if row.left_out > 0 {
+        said.push(fl!("pad-left-out", count = (row.left_out as i64)));
+    }
+    if !row.without.is_empty() {
+        said.push(fl!("pad-without", what = row.without.join(", ")));
+    }
+    (!said.is_empty()).then(|| said.join(", "))
 }
 
 /// The width of the results column in `shared`, the room it shares with the text, and each line's result.
 fn results_of(app: &App, shared: f32) -> (f32, Vec<Option<Shown>>) {
     let decimal = app.locale.decimal;
     let group = app.locale.group;
+    let gap = f32::from(theme::spacing().space_xs);
     let forms: Vec<_> = app
         .sheet
         .rows()
         .iter()
         .map(|r| {
-            let full = r.result.clone()?;
+            let mark = mark_of(r);
+            let full = r.result.clone().unwrap_or_default();
+            if full.is_empty() && mark.is_none() {
+                return None;
+            }
             let font = if r.is_total {
                 cosmic::font::bold()
             } else {
@@ -161,28 +195,36 @@ fn results_of(app: &App, shared: f32) -> (f32, Vec<Option<Shown>>) {
             let short = short_date(&full);
             let compact = compact_number(&full, decimal, group);
             let w = |s: &str| measure::width(s, measure::BODY, font);
+            let before = mark.as_deref().map_or(0.0, |m| {
+                measure::width(m, measure::BODY, cosmic::font::default())
+                    + if full.is_empty() { 0.0 } else { gap }
+            });
             let widths = Widths {
-                full: w(&full),
-                short_date: short.as_deref().map(w),
-                compact: compact.as_deref().map(w),
+                full: before + w(&full),
+                short_date: short.as_deref().map(|s| before + w(s)),
+                compact: compact.as_deref().map(|s| before + w(s)),
             };
-            Some((full, short, compact, widths))
+            Some((full, short, compact, mark, widths))
         })
         .collect();
-    let widths: Vec<Widths> = forms.iter().flatten().map(|f| f.3).collect();
+    let widths: Vec<Widths> = forms.iter().flatten().map(|f| f.4).collect();
     let (column, chosen) = result_column(shared, &widths);
     let mut chosen = chosen.into_iter();
     let shown = forms
         .into_iter()
         .map(|f| {
-            let (full, short, compact, _) = f?;
+            let (full, short, compact, mark, _) = f?;
             let form = chosen.next()?;
             let text = match form {
                 Form::Full => Some(full),
                 Form::ShortDate => short,
                 Form::Compact => compact,
             }?;
-            Some(Shown { text, form })
+            Some(Shown {
+                text: (!text.is_empty()).then_some(text),
+                form,
+                mark,
+            })
         })
         .collect();
     (column, shown)
@@ -226,6 +268,49 @@ pub fn cursor_row(app: &App) -> usize {
     above + typed
 }
 
+/// The warning color for what was not worked out or not counted.
+fn warning_text(t: &Theme) -> cosmic::iced::widget::text::Style {
+    cosmic::iced::widget::text::Style {
+        color: Some(t.cosmic().warning_text_color().into()),
+        ..Default::default()
+    }
+}
+
+/// Line `i`'s cell in the results column: the mark, then the result, at the right.
+fn result_cell<'a>(shown: &Shown, i: usize, row: Option<&cairn_core::Row>) -> Element<'a, Message> {
+    let mark = shown.mark.clone().map(|m| {
+        let said = text::body(m).class(theme::Text::Custom(warning_text));
+        match row
+            .and_then(|r| r.error.clone())
+            .filter(|_| shown.text.is_none())
+        {
+            Some(why) => Element::from(widget::tooltip(
+                said,
+                text::body(why),
+                widget::tooltip::Position::Bottom,
+            )),
+            None => said.into(),
+        }
+    });
+    let result = shown.text.clone().map(|result| {
+        let t = text::body(result).wrapping(Wrapping::WordOrGlyph);
+        let t = if row.is_some_and(|r| r.is_total) {
+            t.font(cosmic::font::bold()).class(theme::Text::Default)
+        } else {
+            t.class(theme::Text::Accent)
+        };
+        Element::from(mouse_area(t).on_press(Message::CopyLine(i)))
+    });
+    let said = row::with_capacity(2)
+        .spacing(theme::spacing().space_xs)
+        .push_maybe(mark)
+        .push_maybe(result);
+    row::with_capacity(2)
+        .push(widget::Space::new().width(Length::Fill))
+        .push(said)
+        .into()
+}
+
 pub fn view(app: &App) -> Element<'_, Message> {
     let sp = theme::spacing();
     let page = widget::responsive(move |size| {
@@ -243,6 +328,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .id(app.pad_id.clone())
             .placeholder(fl!("pad-placeholder"))
             .on_action(Message::Pad)
+            .key_binding(binding)
             .wrapping(Wrapping::WordOrGlyph)
             .line_height(LineHeight::Absolute(Pixels(LINE_H)))
             .padding(0)
@@ -253,18 +339,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         for (i, rows) in line_rows.iter().enumerate() {
             let row = app.sheet.rows().get(i);
             let cell: Element<'_, Message> = match results_shown.get(i).and_then(Option::as_ref) {
-                Some(shown) => {
-                    let t = text::body(shown.text.clone())
-                        .wrapping(Wrapping::WordOrGlyph)
-                        .width(Length::Fill)
-                        .align_x(cosmic::iced::advanced::text::Alignment::Right);
-                    let t = if row.is_some_and(|r| r.is_total) {
-                        t.font(cosmic::font::bold()).class(theme::Text::Default)
-                    } else {
-                        t.class(theme::Text::Accent)
-                    };
-                    mouse_area(t).on_press(Message::CopyLine(i)).into()
-                }
+                Some(shown) => result_cell(shown, i, row),
                 None => widget::Space::new().into(),
             };
             // As tall as the line beside it.
@@ -278,7 +353,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         let line = row::with_capacity(3)
             .padding([0, sp.space_s, 0, 0])
             .spacing(sp.space_s)
-            .push(container(editor).width(Length::Fixed(editor_w)))
+            .push(container(Element::new(NoWheel(editor.into()))).width(Length::Fixed(editor_w)))
             .push(widget::divider::vertical::default().height(Length::Fixed(h)))
             .push(
                 container(results)
@@ -300,7 +375,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
         Some(e) => e,
         None if rows.get(cursor).is_some_and(|r| r.rates_date.is_some()) => fl!(
             "rates-from",
-            date = rows[cursor].rates_date.clone().unwrap_or_default()
+            date = long_date(
+                rows[cursor].rates_date.as_deref().unwrap_or_default(),
+                app.month_first
+            )
         ),
         None => app.pad_status().unwrap_or_else(|| {
             let saved = if app.pad_saved() {
@@ -318,7 +396,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         }),
     };
     // A narrow window has no room for the list of sheets, which opens as a drawer instead.
-    let listed = app.width >= SHEETS_W;
+    let listed = app.content_w() >= SHEETS_W;
     let mut foot = row::with_capacity(2)
         .spacing(sp.space_xs)
         .align_y(Alignment::Center);
@@ -344,6 +422,14 @@ pub fn view(app: &App) -> Element<'_, Message> {
         );
     }
     under = under.push(foot);
+    let page: Element<'_, Message> = if app.pad_unreadable {
+        under = column::with_capacity(0);
+        empty::page("dialog-warning-symbolic", fl!("pad-unreadable"))
+            .buttons([(fl!("toast-show-file"), Message::ShowSheetFile)])
+            .view()
+    } else {
+        page.into()
+    };
     let main = container(
         column::with_capacity(2)
             .spacing(sp.space_xs)
@@ -362,6 +448,52 @@ pub fn view(app: &App) -> Element<'_, Message> {
         line = line.push(sheetview::view(app, false));
     }
     container(line.push(main))
-        .padding([0, sp.space_s, sp.space_xs, sp.space_s])
+        .padding([0, sp.space_xxs, sp.space_xs, sp.space_xxs])
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cosmic::iced::keyboard::{Key, Modifiers, key::NativeCode, key::Physical};
+
+    fn pressed(character: &str, modifiers: Modifiers) -> Option<Binding<Message>> {
+        let key = Key::Character(character.into());
+        binding(KeyPress {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: Physical::Unidentified(NativeCode::Unidentified),
+            modifiers,
+            text: Some(character.into()),
+            status: Status::Focused { is_hovered: false },
+        })
+    }
+
+    #[test]
+    fn a_shortcut_writes_nothing_into_the_sheet() {
+        for m in [Modifiers::CTRL, Modifiers::ALT, Modifiers::LOGO] {
+            for c in ["1", "-", "=", ",", "f"] {
+                assert!(pressed(c, m).is_none(), "{c}");
+            }
+        }
+        assert!(pressed("?", Modifiers::CTRL | Modifiers::SHIFT).is_none());
+    }
+
+    #[test]
+    fn typing_and_the_editing_shortcuts_still_work() {
+        // AltGr arrives with none of the modifiers set, and Shift is part of typing.
+        assert!(matches!(
+            pressed("@", Modifiers::empty()),
+            Some(Binding::Insert('@'))
+        ));
+        assert!(matches!(
+            pressed("A", Modifiers::SHIFT),
+            Some(Binding::Insert('A'))
+        ));
+        assert!(matches!(pressed("c", Modifiers::CTRL), Some(Binding::Copy)));
+        assert!(matches!(
+            pressed("v", Modifiers::CTRL),
+            Some(Binding::Paste)
+        ));
+    }
 }

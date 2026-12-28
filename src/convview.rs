@@ -11,10 +11,11 @@ use cosmic::{Element, theme};
 
 use crate::app::{App, Message, RatesState};
 use crate::fl;
+use crate::long_date;
 use crate::measure;
-use crate::named::alone;
 use crate::toastview::{self, Spot};
 use crate::view::error_text;
+use cosmic_ext_parts::named::alone;
 
 /// The category list's width.
 const SIDE_W: f32 = 200.0;
@@ -264,8 +265,15 @@ fn rates_line(app: &App) -> Element<'_, Message> {
     let sp = theme::spacing();
     let note = match (&app.rates, app.rates_state) {
         (_, RatesState::Loading) => fl!("rates-loading"),
-        (Some(r), RatesState::Failed) => fl!("rates-offline", date = r.date().to_string()),
-        (Some(r), RatesState::Idle) => fl!("rates-reference", date = r.date().to_string()),
+        (Some(r), RatesState::Failed) => {
+            fl!("rates-offline", date = long_date(r.date(), app.month_first))
+        }
+        (Some(r), RatesState::Idle) => {
+            fl!(
+                "rates-reference",
+                date = long_date(r.date(), app.month_first)
+            )
+        }
         (None, RatesState::Failed) => fl!("rates-failed"),
         (None, RatesState::Idle) => fl!("rates-none"),
     };
@@ -283,7 +291,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let sp = theme::spacing();
     let state = &app.calc.settings().converter;
     let ctx = app.conv_context();
-    let wide = app.width >= WIDE_W;
+    let wide = app.content_w() >= WIDE_W;
     let mut col = column::with_capacity(5).spacing(sp.space_s);
     if !wide {
         col = col.push(category_list(state));
@@ -306,29 +314,19 @@ pub fn view(app: &App) -> Element<'_, Message> {
         line = line.push(categories(state));
     }
     container(line.push(toastview::over(app, Spot::Readout, Vertical::Bottom, main)))
-        .padding([0, sp.space_s, sp.space_s, sp.space_s])
+        .padding([0, sp.space_xxs, sp.space_s, sp.space_xxs])
         .into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::Flags;
-    use crate::named::screen::Screen;
     use cosmic::Application;
-    use cosmic::app::Core;
+    use cosmic_ext_parts::named::screen::Screen;
 
     #[test]
     fn the_typed_line_keeps_the_keyboard_when_an_answer_comes_and_goes() {
-        let home = tempfile::tempdir().unwrap();
-        // SAFETY: no other test of this crate reads these.
-        unsafe {
-            std::env::set_var("HOME", home.path());
-            std::env::set_var("XDG_CONFIG_HOME", home.path().join("config"));
-            std::env::set_var("XDG_DATA_HOME", home.path().join("data"));
-            std::env::set_var("XDG_CACHE_HOME", home.path().join("cache"));
-        }
-        let mut app = App::init(Core::default(), Flags).0;
+        let mut app = crate::test_app();
         app.change_settings(|s| s.mode = cairn_core::Mode::Converter);
         for width in [380.0, 1000.0] {
             app.width = width;

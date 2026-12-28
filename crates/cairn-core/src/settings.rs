@@ -96,6 +96,8 @@ pub struct Settings {
     pub mode: Mode,
     pub notation: NotationChoice,
     pub angle: AngleChoice,
+    /// The graph's own angle unit, apart from the calculator's.
+    pub graph_angle: AngleChoice,
     pub digits: usize,
     /// Show fractions and full-precision integers instead of rounded decimals.
     pub exact: bool,
@@ -121,6 +123,7 @@ impl Default for Settings {
             mode: Mode::Basic,
             notation: NotationChoice::Normal,
             angle: AngleChoice::Degrees,
+            graph_angle: AngleChoice::Radians,
             digits: 10,
             exact: false,
             history_open: true,
@@ -172,6 +175,7 @@ mod tests {
             mode: Mode::Notepad,
             notation: NotationChoice::Engineering,
             angle: AngleChoice::Radians,
+            graph_angle: AngleChoice::Gradians,
             digits: 7,
             exact: true,
             history_open: false,
@@ -191,6 +195,13 @@ mod tests {
             },
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
+    }
+
+    #[test]
+    fn the_graph_is_in_radians_whatever_the_calculator_was_set_to() {
+        let s = Settings::parse("{\"angle\": \"Degrees\"}");
+        assert_eq!(s.angle, AngleChoice::Degrees);
+        assert_eq!(s.graph_angle, AngleChoice::Radians);
     }
 
     #[test]

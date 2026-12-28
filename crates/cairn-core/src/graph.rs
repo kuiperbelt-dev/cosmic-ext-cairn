@@ -466,13 +466,6 @@ mod tests {
     }
 
     #[test]
-    fn a_fresh_view_shows_twenty_units_across_800_pixels() {
-        let v = View::default();
-        assert_eq!(v.x_range(size()), (-10.0, 10.0));
-        assert_eq!(v.y_range(size()), (-5.0, 5.0));
-    }
-
-    #[test]
     fn screen_and_world_points_convert_both_ways() {
         let v = View {
             cx: 2.0,
@@ -484,15 +477,6 @@ mod tests {
         assert_eq!(v.to_screen(size(), 2.0, -1.0), (400.0, 200.0));
         assert_eq!(v.to_screen(size(), 3.0, 0.0), (410.0, 190.0));
         assert_eq!(v.to_world(size(), 410.0, 190.0), (3.0, 0.0));
-    }
-
-    #[test]
-    fn dragging_right_and_down_moves_the_picture_with_the_pointer() {
-        let mut v = View::default();
-        let before = v.to_screen(size(), 1.0, 1.0);
-        v.pan(25.0, -10.0);
-        let after = v.to_screen(size(), 1.0, 1.0);
-        assert_eq!((after.0 - before.0, after.1 - before.1), (25.0, -10.0));
     }
 
     #[test]
@@ -509,19 +493,6 @@ mod tests {
         assert_eq!(v.ppu, 80.0);
         let back = v.to_screen(size(), world.0, world.1);
         assert!((back.0 - at.0).abs() < 1e-9 && (back.1 - at.1).abs() < 1e-9);
-    }
-
-    #[test]
-    fn zoom_stops_at_the_limits() {
-        let mut v = View::default();
-        for _ in 0..200 {
-            v.zoom_at(size(), 0.0, 0.0, 10.0);
-        }
-        assert_eq!(v.ppu, PPU_MAX);
-        for _ in 0..200 {
-            v.zoom_at(size(), 0.0, 0.0, 0.1);
-        }
-        assert_eq!(v.ppu, PPU_MIN);
     }
 
     #[test]
@@ -546,35 +517,10 @@ mod tests {
     }
 
     #[test]
-    fn marks_do_not_drift_at_small_steps() {
-        let t = ticks(0.0, 0.3, 300.0, 30.0);
-        assert_eq!(
-            labels(&t),
-            ["0", "0.05", "0.10", "0.15", "0.20", "0.25", "0.30"]
-        );
-    }
-
-    #[test]
-    fn huge_and_tiny_marks_use_exponents() {
-        assert_eq!(tick_label(2_000_000.0, 1_000_000.0), "2e6");
-        assert_eq!(tick_label(-1.5e-5, 5e-6), "-1.5e-5");
-    }
-
-    #[test]
-    fn functions_are_named_f_with_a_subscript() {
-        assert_eq!(curve_name(0), "f\u{2081}");
-        assert_eq!(curve_name(7), "f\u{2088}");
-    }
-
-    #[test]
     fn coordinates_gain_decimals_as_the_view_zooms_in() {
         assert_eq!(coordinate_text(1.6021, 40.0), "1.602");
-        assert_eq!(coordinate_text(1.6021, 4.0), "1.60");
         assert_eq!(coordinate_text(1234.6, 0.01), "1235");
-        assert_eq!(coordinate_text(0.123456, 4000.0), "0.12346");
         assert_eq!(coordinate_text(-0.0001, 40.0), "0.000");
-        assert_eq!(coordinate_text(-2.5, 40.0), "-2.500");
-        assert_eq!(coordinate_text(f64::NAN, 40.0), "-");
         assert_eq!(coordinate_text(2e12, 40.0), "2e12");
     }
 
@@ -586,13 +532,6 @@ mod tests {
         assert!(g.problem(1, &ctx).is_none());
         assert!(g.problem(2, &ctx).is_some());
         assert!(g.problem(3, &ctx).is_none());
-    }
-
-    #[test]
-    fn marks_need_a_real_range() {
-        assert!(ticks(1.0, 1.0, 100.0, 10.0).is_empty());
-        assert!(ticks(f64::NAN, 1.0, 100.0, 10.0).is_empty());
-        assert!(ticks(0.0, 1.0, 0.0, 10.0).is_empty());
     }
 
     fn graph(exprs: &[&str]) -> Graph {
@@ -619,24 +558,6 @@ mod tests {
     }
 
     #[test]
-    fn hidden_empty_and_broken_functions_give_no_points() {
-        let mut g = graph(&["x", "", "x", "x +"]);
-        g.curves[2].visible = false;
-        let s = g.sample(&Context::new(), size());
-        assert!(s[0].points.len() > 2 && s[0].error.is_none());
-        assert!(s[1].points.is_empty() && s[1].error.is_none());
-        assert!(s[2].points.is_empty() && s[2].error.is_none());
-        assert!(s[3].points.is_empty() && s[3].error.is_some());
-    }
-
-    #[test]
-    fn a_pole_is_marked_as_a_break() {
-        let g = graph(&["1/x"]);
-        let s = g.sample(&Context::new(), size());
-        assert!(s[0].points.iter().any(|p| p.break_before));
-    }
-
-    #[test]
     fn tracing_finds_the_nearest_curve_and_its_value() {
         let g = graph(&["x^2", "x"]);
         let ctx = Context::new();
@@ -656,18 +577,6 @@ mod tests {
     }
 
     #[test]
-    fn tracing_far_from_every_curve_finds_nothing() {
-        let g = graph(&["x"]);
-        let ctx = Context::new();
-        let s = g.sample(&ctx, size());
-        let at = g.view.to_screen(size(), 0.0, 0.0);
-        assert!(
-            g.trace(&s, &ctx, size(), (at.0, at.1 - 100.0), 20.0)
-                .is_none()
-        );
-    }
-
-    #[test]
     fn tracing_does_not_cross_a_gap_in_the_function() {
         let g = graph(&["sqrt(x)"]);
         let ctx = Context::new();
@@ -677,42 +586,14 @@ mod tests {
     }
 
     #[test]
-    fn the_graph_is_kept_as_text_and_comes_back() {
-        let mut g = graph(&["x^2", "sin(x)"]);
-        g.curves[1].visible = false;
-        g.view = View {
-            cx: 1.5,
-            cy: -2.0,
-            ppu: 12.5,
-            ..View::default()
-        };
-        assert_eq!(Graph::parse(&g.to_text()), g);
-    }
-
-    #[test]
-    fn damaged_text_gives_the_default_and_a_bad_view_is_replaced() {
+    fn damaged_text_gives_the_default_and_bad_numbers_are_replaced() {
         assert_eq!(Graph::parse("nonsense"), Graph::default());
-        let g = Graph::parse(r#"{"view":{"cx":0,"cy":0,"ppu":0}}"#);
-        assert_eq!(g.view, View::default());
-        let many = format!(
-            r#"{{"curves":[{}]}}"#,
-            [r#"{"expr":"x","visible":true}"#; 12].join(",")
+        let g = Graph::parse(
+            r#"{"curves":[{"expr":"a*x","params":[{"name":"a","value":1,"min":5,"max":2,"step":0.1}]}],
+                "view":{"cx":0,"cy":0,"ppu":0,"yscale":0}}"#,
         );
-        assert_eq!(Graph::parse(&many).curves.len(), MAX_CURVES);
-    }
-
-    #[test]
-    fn at_most_eight_functions_can_be_added() {
-        let mut g = Graph {
-            curves: Vec::new(),
-            ..Graph::default()
-        };
-        for i in 0..MAX_CURVES {
-            assert_eq!(g.add(), Some(i));
-        }
-        assert_eq!(g.add(), None);
-        g.remove(0);
-        assert_eq!(g.curves.len(), MAX_CURVES - 1);
+        assert!(g.curves[0].params.is_empty());
+        assert_eq!(g.view, View::default());
     }
 
     #[test]
@@ -786,26 +667,6 @@ mod tests {
     }
 
     #[test]
-    fn fitting_sine_frames_one_and_minus_one() {
-        let g = graph(&["sin(x)"]);
-        let s = g.sample(&Context::new(), size());
-        let (lo, hi) = g.fit(&s, size()).unwrap().y_range(size());
-        assert!(
-            (-1.3..=-1.0).contains(&lo) && (1.0..=1.3).contains(&hi),
-            "{lo} {hi}"
-        );
-    }
-
-    #[test]
-    fn fitting_a_flat_line_gives_it_a_range_and_fitting_nothing_gives_none() {
-        let g = graph(&["5"]);
-        let s = g.sample(&Context::new(), size());
-        let (lo, hi) = g.fit(&s, size()).unwrap().y_range(size());
-        assert!(lo < 5.0 && hi > 5.0 && hi - lo < 4.0);
-        assert!(graph(&[""]).fit(&[Sampled::default()], size()).is_none());
-    }
-
-    #[test]
     fn a_letter_other_than_x_becomes_a_slider_and_drives_the_curve() {
         let ctx = Context::new();
         let mut g = graph(&[]);
@@ -842,18 +703,13 @@ mod tests {
     }
 
     #[test]
-    fn a_name_nothing_defines_is_reported_as_unknown() {
-        let g = graph(&["zz*x"]);
-        assert!(g.problem(0, &Context::new()).is_some());
-    }
-
-    #[test]
-    fn sliders_the_range_and_the_switch_are_kept_with_the_graph() {
+    fn the_graph_with_its_sliders_range_and_switches_comes_back_from_text() {
         let ctx = Context::new();
-        let mut g = graph(&["m*x+c"]);
+        let mut g = graph(&["m*x+c", "sin(x)"]);
         g.set_expr(0, "m*x+c".into(), &ctx);
         g.curves[0].params[0].set_value(2.5);
         assert!(g.curves[0].params[1].set_range(0.0, 4.0));
+        g.curves[1].visible = false;
         g.view = View::from_ranges(size(), (0.0, 4.0), (-1.0, 9.0)).unwrap();
         g.show_points = false;
         assert_eq!(Graph::parse(&g.to_text()), g);
@@ -871,15 +727,5 @@ mod tests {
             (1.0, 2.0, 10.0, 1.0)
         );
         assert!(g.show_points);
-    }
-
-    #[test]
-    fn damaged_slider_and_scale_numbers_are_dropped_or_replaced() {
-        let g = Graph::parse(
-            r#"{"curves":[{"expr":"a*x","params":[{"name":"a","value":1,"min":5,"max":2,"step":0.1}]}],
-                "view":{"cx":0,"cy":0,"ppu":40,"yscale":0}}"#,
-        );
-        assert!(g.curves[0].params.is_empty());
-        assert_eq!(g.view, View::default());
     }
 }

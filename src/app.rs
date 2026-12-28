@@ -1,13 +1,15 @@
 //! The window: header, modes, keys, and the saving of everything that must survive a reload.
 
 use std::collections::HashMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use cairn_core::calc::sum_of_lines;
 use cairn_core::graph::Graph;
 use cairn_core::graph_edit::GraphEdit;
 use cairn_core::keys::Action;
 use cairn_core::sheets::{self, NameProblem, SheetInfo};
 use cairn_core::store::{self, Paths};
+use cairn_core::textlog::TextLog;
 use cairn_core::undo;
 use cairn_core::{AngleChoice, Calc, Mode, NotationChoice, Programmer, Settings, Sheet, rates};
 use calc_engine::{Locale, Rates};
@@ -27,11 +29,12 @@ use crate::app_toast::Notice;
 use crate::fl;
 use crate::helpview;
 use crate::keymap::{self, MenuAction};
-use crate::menus::Menus;
 pub use crate::message::{Dialog, Drawer, Message, RatesState};
-use crate::padview::Spans;
+use crate::padview::{self, Spans};
 use crate::unsaved::Then;
 use crate::view;
+use cosmic_ext_parts::drawer;
+use cosmic_ext_parts::menus::Menus;
 
 /// What a second start can ask of the running window. Cairn takes none.
 #[derive(Clone, Debug, Default)]
@@ -42,8 +45,17 @@ impl cosmic::app::CosmicFlags for Flags {
     type Args = Vec<String>;
 }
 
+/// The content's width that a drawer beside it leaves: the graph's and the notepad's lists stay at their side, and the
+/// memory keys stay on one line beside the History pane.
+const DRAWER_NEEDS: f32 = 720.0;
 /// The window's first size.
 pub const DEFAULT_SIZE: (f32, f32) = (1100.0, 720.0);
+/// Two clicks this close together are one double click.
+const DOUBLE_CLICK: Duration = Duration::from_millis(500);
+pub(crate) const SHEET_SEARCH: &str = "cairn-sheet-search";
+pub(crate) const HISTORY_SEARCH: &str = "cairn-history-search";
+/// How long "Copied" stays.
+const COPIED_FOR: Duration = Duration::from_secs(2);
 /// How often a changed sheet is written out.
 const SAVE_EVERY: Duration = Duration::from_millis(600);
 /// How often the app looks at whether today's rates are due.
@@ -55,7 +67,7 @@ fn tabs_w(space_m: u16) -> f32 {
     960.0 + 24.0 * f32::from(space_m.saturating_sub(24))
 }
 /// The narrowest window with room for the History pane beside the basic keypad.
-const PANE_W: f32 = 640.0;
+const PANE_W: f32 = 720.0;
 /// The same for the wider scientific and programmer keypads.
 const WIDE_PANE_W: f32 = 900.0;
 
@@ -75,12 +87,20 @@ pub const DIGIT_CHOICES: [usize; 9] = [4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 pub struct App {
     core: Core,
-    pub(crate) menus: Menus,
+    pub(crate) menus: Menus<Message>,
     pub(crate) paths: Paths,
     pub(crate) locale: Locale,
+    /// Whether the desktop writes the month before the day.
+    pub(crate) month_first: bool,
     pub(crate) calc: Calc,
     pub(crate) sheet: Sheet,
     pub(crate) content: text_editor::Content,
+    /// Undo and Redo of each sheet's text, by sheet name.
+    pub(crate) logs: HashMap<String, TextLog<text_editor::Cursor>>,
+    /// When the app started: the clock that undo steps are timed by.
+    pub(crate) started: Instant,
+    /// Whether the sheet was edited since the toast that is up appeared.
+    pub(crate) edited_since_toast: bool,
     pub(crate) spans: Spans,
     pub(crate) tabs: segmented_button::SingleSelectModel,
     keybinds: HashMap<KeyBind, MenuAction>,
@@ -95,6 +115,10 @@ pub struct App {
     pub(crate) rename_problem: Option<NameProblem>,
     pub(crate) sheet_list: Vec<SheetInfo>,
     pub(crate) sheet_query: String,
+    /// The keyboard was last put in the search of the sheets.
+    pub(crate) sheet_searching: bool,
+    /// When a sheet was last deleted.
+    deleted_at: Option<Instant>,
     pub(crate) graph: Graph,
     pub(crate) graph_problems: Vec<Option<String>>,
     pub(crate) graph_selected: usize,
@@ -116,7 +140,11 @@ pub struct App {
     pub(crate) sign_labels: Vec<String>,
     pub(crate) about: About,
     pub(crate) pad_dirty: bool,
+    /// The open sheet's file is not text: it is neither shown nor written.
+    pub(crate) pad_unreadable: bool,
     pub(crate) pad_flash: bool,
+    /// Counts the copies, so that the timer of an earlier one does not take down a later "Copied".
+    pub(crate) copies: u64,
     pub(crate) pad_save_failed: bool,
     pub(crate) graph_save_failed: bool,
     /// The toast that is up: its words and its button's.
@@ -169,6 +197,8 @@ impl Application for App {
     fn init(mut core: Core, _: Flags) -> (Self, Task<Message>) {
         crate::fl::init();
         core.set_header_title(String::new());
+        // No navigation bar, so no margin is kept for one.
+        core.nav_bar_set_toggled(false);
         let paths = Paths::from_env();
         // Before anything is read: what an earlier run deleted and never finished deleting comes back.
         let recovered = undo::recover(&paths);
@@ -187,10 +217,14 @@ impl Application for App {
         set_aside.extend(loaded.set_aside);
         let calc = Calc::new(settings.clone(), locale.clone(), loaded.value);
         let (sheet_name, sheet_list) = open_sheets(&paths, &settings);
-        let text = sheets::read(&paths.sheets, &sheet_name);
+        let loaded_sheet = sheets::load(&paths.sheets, &sheet_name);
+        let pad_unreadable = loaded_sheet.is_none();
+        let text = loaded_sheet.unwrap_or_default();
         let mut settings = settings;
         settings.sheet = sheet_name;
         let mut calc = calc;
+        let month_first = crate::month_first();
+        calc.set_month_first(month_first);
         calc.update_settings(|s| s.sheet = settings.sheet.clone());
         let rates = rates::load(&paths);
         if let Some(r) = &rates {
@@ -198,6 +232,7 @@ impl Application for App {
         }
         let mut sheet = Sheet::new(&settings, &locale);
         sheet.set_rates(rates.clone(), &settings, &locale);
+        sheet.set_month_first(month_first);
         sheet.set_text(&text);
         let loaded = store::load_graph(&paths);
         set_aside.extend(loaded.set_aside);
@@ -216,9 +251,13 @@ impl Application for App {
             menus,
             paths,
             locale,
+            month_first,
             calc,
             spans: Spans::default(),
             content: text_editor::Content::with_text(&sheet.text()),
+            logs: HashMap::new(),
+            started: Instant::now(),
+            edited_since_toast: false,
             sheet,
             tabs,
             menu_keys: keymap::menu_keys(),
@@ -236,6 +275,8 @@ impl Application for App {
             rename_problem: None,
             sheet_list,
             sheet_query: String::new(),
+            sheet_searching: false,
+            deleted_at: None,
             graph,
             graph_problems: problems,
             graph_selected: 0,
@@ -266,7 +307,9 @@ impl Application for App {
             ],
             about: helpview::about(),
             pad_dirty: false,
+            pad_unreadable,
             pad_flash: false,
+            copies: 0,
             pad_save_failed: false,
             graph_save_failed: false,
             toast_words: None,
@@ -275,6 +318,8 @@ impl Application for App {
             pad_view: (0.0, 0.0),
             pad_widths: std::cell::Cell::new((f32::INFINITY, f32::INFINITY)),
         };
+        let text = app.sheet.text();
+        app.log().opened(&text);
         app.refresh_spans();
         app.sync_graph_params();
         app.check_graph();
@@ -318,10 +363,6 @@ impl Application for App {
         ]
     }
 
-    fn context_drawer(&self) -> Option<cosmic::app::context_drawer::ContextDrawer<'_, Message>> {
-        helpview::drawer(self)
-    }
-
     fn on_window_resize(&mut self, id: cosmic::iced::window::Id, width: f32, height: f32) {
         if self.core.main_window_id() == Some(id) {
             self.width = width;
@@ -340,8 +381,10 @@ impl Application for App {
                 physical_key,
                 modifiers,
                 text,
+                repeat,
                 ..
             }) => Some(Message::Pressed {
+                repeat,
                 key,
                 physical: physical_key,
                 modifiers,
@@ -358,33 +401,40 @@ impl Application for App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
-        let refocus = matches!(
+        // Search and Rename put the keyboard in their own field.
+        let own_field = matches!(
             message,
-            Message::Key(_)
-                | Message::Menu(_)
-                | Message::HistoryUseExpression(_)
-                | Message::HistoryUseResult(_)
-                | Message::SetNotation(_)
-                | Message::SetNotationAt(_)
-                | Message::SetAngle(_)
-                | Message::SetAngleAt(_)
-                | Message::SetDigits(_)
-                | Message::SetExact(_)
-                | Message::Mode(_)
-                | Message::ClearHistory
-                | Message::ToastAction
-                | Message::Focus
-                | Message::ProgFlip(_)
-                | Message::ProgBase(_)
-                | Message::ProgWord(_)
-                | Message::ProgWordAt(_)
-                | Message::ProgSigned(_)
-                | Message::ConvSwap
-                | Message::ConvCategory(_)
-                | Message::ModeAt(_)
-                | Message::CloseDrawer
-                | Message::SecondPage(_)
+            Message::Menu(MenuAction::Search | MenuAction::Rename)
         );
+        let refocus = !own_field
+            && matches!(
+                message,
+                Message::Key(_)
+                    | Message::Menu(_)
+                    | Message::HistoryUseExpression(_)
+                    | Message::HistoryUseResult(_)
+                    | Message::SetNotation(_)
+                    | Message::SetNotationAt(_)
+                    | Message::SetAngle(_)
+                    | Message::SetGraphAngle(_)
+                    | Message::SetAngleAt(_)
+                    | Message::SetDigits(_)
+                    | Message::SetExact(_)
+                    | Message::Mode(_)
+                    | Message::ClearHistory
+                    | Message::ToastAction
+                    | Message::Focus
+                    | Message::ProgFlip(_)
+                    | Message::ProgBase(_)
+                    | Message::ProgWord(_)
+                    | Message::ProgWordAt(_)
+                    | Message::ProgSigned(_)
+                    | Message::ConvSwap
+                    | Message::ConvCategory(_)
+                    | Message::ModeAt(_)
+                    | Message::CloseDrawer
+                    | Message::SecondPage(_)
+            );
         let asking = self.dialog.is_some();
         let failing = self.save_failing();
         let task = self.update_inner(message);
@@ -398,7 +448,11 @@ impl Application for App {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        view::content(self)
+        drawer::with(
+            view::content(self),
+            helpview::drawer(self),
+            drawer::place(self.width, DRAWER_NEEDS),
+        )
     }
 }
 
@@ -419,13 +473,18 @@ impl App {
         self.width < NARROW_W
     }
 
-    /// Whether History opens as a drawer, the window being too narrow for a pane beside the keys.
+    /// The width the content has: the window's, less a drawer beside it.
+    pub(crate) fn content_w(&self) -> f32 {
+        drawer::content_room(self.width, DRAWER_NEEDS, self.drawer.is_some())
+    }
+
+    /// Whether History opens as a drawer, the content being too narrow for a pane beside the keys.
     pub(crate) fn history_in_drawer(&self) -> bool {
         let least = match self.mode() {
             Mode::Scientific | Mode::Programmer => WIDE_PANE_W,
             _ => PANE_W,
         };
-        self.width < least
+        self.content_w() < least
     }
 
     /// The bindings as the menus print them.
@@ -441,7 +500,10 @@ impl App {
     fn focus_task(&self) -> Task<Message> {
         match self.mode() {
             Mode::Notepad => widget::text_input::focus(self.pad_id.clone()),
-            Mode::Graphing => Task::none(),
+            Mode::Graphing => widget::text_input::focus(widget::Id::new(format!(
+                "cairn-fn-{}",
+                self.graph_selected
+            ))),
             Mode::Programmer => Task::batch([
                 widget::text_input::focus(self.prog_id.clone()),
                 widget::text_input::move_cursor_to_end(self.prog_id.clone()),
@@ -505,7 +567,13 @@ impl App {
 
     pub(crate) fn copy(&mut self, text: String) -> Task<Message> {
         self.pad_flash = true;
-        cosmic::iced::clipboard::write(text)
+        self.copies += 1;
+        let copy = self.copies;
+        let over = Task::future(async move {
+            tokio::time::sleep(COPIED_FOR).await;
+            cosmic::Action::App(Message::CopiedShown(copy))
+        });
+        Task::batch([cosmic::iced::clipboard::write(text), over])
     }
 
     fn update_inner(&mut self, message: Message) -> Task<Message> {
@@ -522,6 +590,12 @@ impl App {
             }
             Message::Key(action) => self.press(action),
             Message::Entry(text) => self.calc.set_entry(&text),
+            Message::EntryPasted(text) => {
+                self.calc.set_entry(&text);
+                return cosmic::iced::clipboard::read()
+                    .map(move |clip| cosmic::Action::App(Message::PasteRead(text.clone(), clip)));
+            }
+            Message::PasteRead(entry, clip) => self.add_up_paste(&entry, clip.as_deref()),
             Message::SetNotation(n) => self.change_settings(|s| s.notation = n),
             Message::SetNotationAt(i) => {
                 if let Some(n) = NOTATIONS.get(i) {
@@ -529,6 +603,10 @@ impl App {
                 }
             }
             Message::SetAngle(a) => self.change_settings(|s| s.angle = a),
+            Message::SetGraphAngle(a) => {
+                self.change_settings(|s| s.graph_angle = a);
+                self.check_graph();
+            }
             Message::SetAngleAt(i) => {
                 if let Some(a) = ANGLES.get(i) {
                     self.change_settings(|s| s.angle = *a);
@@ -547,7 +625,7 @@ impl App {
                 self.search_open = !self.search_open;
                 self.history_query.clear();
                 if self.search_open {
-                    return widget::text_input::focus(widget::Id::new("cairn-history-search"));
+                    return widget::text_input::focus(widget::Id::new(HISTORY_SEARCH));
                 }
             }
             Message::CancelDialog => self.dialog = None,
@@ -559,14 +637,14 @@ impl App {
             Message::ToastExpired(said) => self.toast_expired(said),
             // The editor keeps the keyboard behind a dialog; nothing is typed into it meanwhile.
             Message::Pad(action) if self.dialog.is_some() && action.is_edit() => {}
+            Message::Pad(action) if self.pad_unreadable && action.is_edit() => {}
+            Message::ShowSheetFile => open_url(&self.paths.sheets.display().to_string()),
             Message::Pad(action) => {
-                let edit = action.is_edit();
-                self.content.perform(action);
-                if edit {
-                    self.pad_flash = false;
-                    self.sheet.set_text(&self.content.text());
-                    self.refresh_spans();
-                    self.pad_dirty = true;
+                self.sheet_searching = false;
+                if action.is_edit() {
+                    self.edit_sheet(action);
+                } else {
+                    self.content.perform(action);
                 }
                 return self.follow_cursor();
             }
@@ -612,6 +690,7 @@ impl App {
             Message::FocusDialog => {
                 return widget::button::focus(crate::unsaved::DIALOG_PRIMARY.clone());
             }
+            Message::CopiedShown(copy) => self.pad_flash &= copy != self.copies,
             Message::Menu(a) => return self.on_menu(a),
             Message::Pressed {
                 key,
@@ -619,8 +698,9 @@ impl App {
                 modifiers,
                 text,
                 captured,
+                repeat,
             } => {
-                if key == Key::Named(Named::Escape) && self.menus.close() {
+                if key == Key::Named(Named::Escape) && self.menus.escape(captured) {
                     return Task::none();
                 }
                 // With a dialog up, only its own keys do anything.
@@ -635,6 +715,11 @@ impl App {
                     }
                     return Task::none();
                 }
+                if key == Key::Named(Named::Escape)
+                    && let Some(task) = self.escape_search()
+                {
+                    return task;
+                }
                 if key == Key::Named(Named::Escape) && self.drawer.is_some() {
                     self.set_drawer(None);
                     return self.focus_task();
@@ -644,8 +729,21 @@ impl App {
                     .iter()
                     .find(|(kb, _)| kb.matches(modifiers, &key, Some(&physical)))
                     .map(|(_, a)| *a)
+                    .filter(|a| *a != MenuAction::Delete || !captured && !repeat)
                 {
-                    return self.on_menu(a);
+                    let editors = self.mode() == Mode::Notepad
+                        && captured
+                        && self.content.selection().is_some()
+                        && matches!(a, MenuAction::CopyResult | MenuAction::CopyExpression);
+                    if editors {
+                        return Task::none();
+                    }
+                    let task = self.on_menu(a);
+                    // A new mode takes the keyboard to where it is typed in, and Escape leaves it there.
+                    if matches!(a, MenuAction::Mode(_) | MenuAction::Clear) {
+                        return Task::batch([task, self.focus_task()]);
+                    }
+                    return task;
                 }
                 // Typing anywhere in the window goes to the entry line when nothing else took the key.
                 if !captured
@@ -656,12 +754,16 @@ impl App {
                 }
             }
             Message::SheetOpen(name) => {
+                self.sheet_searching = false;
                 if name != self.calc.settings().sheet {
                     return self.go(Then::OpenSheet(name));
                 }
             }
             Message::SheetNew => return self.go(Then::NewSheet),
-            Message::SheetQuery(q) => self.sheet_query = q,
+            Message::SheetQuery(q) => {
+                self.sheet_searching = true;
+                self.sheet_query = q;
+            }
             Message::SheetPin => {
                 let name = self.calc.settings().sheet.clone();
                 self.change_settings(|s| {
@@ -686,7 +788,13 @@ impl App {
                 self.dialog = Some(Dialog::RenameSheet(t));
             }
             Message::RenameApply => return self.apply_rename(),
-            Message::DeleteSheet => return self.go(Then::DeleteSheet),
+            // The next sheet is under the pointer at once: the second click of a double click is not for it.
+            Message::DeleteSheet if self.deleted_at.is_some_and(|t| t.elapsed() < DOUBLE_CLICK) => {
+            }
+            Message::DeleteSheet => {
+                self.deleted_at = Some(Instant::now());
+                return self.go(Then::DeleteSheet);
+            }
             Message::GraphRemove(i) => return self.remove_function(i),
             Message::GraphExpr(..)
             | Message::GraphToggle(_)
@@ -730,6 +838,22 @@ impl App {
         self.focus_task()
     }
 
+    /// Several pasted lines become a sum in place of the run-together digits the field made of them.
+    fn add_up_paste(&mut self, entry: &str, clipboard: Option<&str>) {
+        let Some(clipboard) = clipboard else {
+            return;
+        };
+        let Some(sum) = sum_of_lines(clipboard) else {
+            return;
+        };
+        let run_together: String = clipboard.chars().filter(|c| !c.is_control()).collect();
+        if let Some(at) = entry.rfind(&run_together) {
+            let mut joined = entry.to_string();
+            joined.replace_range(at..at + run_together.len(), &sum);
+            self.calc.set_entry(&joined);
+        }
+    }
+
     pub(crate) fn press(&mut self, action: Action) {
         if self.mode() == Mode::Programmer {
             return self.press_programmer(action);
@@ -764,10 +888,83 @@ impl App {
         }
     }
 
+    /// Whether a menu entry can be used now.
+    pub(crate) fn enabled(&self, a: MenuAction) -> bool {
+        let mode = self.mode();
+        let sheets = mode == Mode::Notepad;
+        match a {
+            MenuAction::Undo => self.can_undo(),
+            MenuAction::Redo => self.can_redo(),
+            MenuAction::CopyResult | MenuAction::CopyExpression => mode != Mode::Graphing,
+            MenuAction::Swap => mode == Mode::Converter,
+            MenuAction::Clear => self.is_calculator() || mode == Mode::Converter,
+            MenuAction::ClearHistory => {
+                self.is_calculator() && !self.calc.history.entries().is_empty()
+            }
+            MenuAction::Search => sheets || self.is_calculator(),
+            MenuAction::Rename | MenuAction::Pin | MenuAction::Delete => sheets,
+            MenuAction::New => sheets || mode == Mode::Graphing,
+            MenuAction::ToggleHistory | MenuAction::ToggleExact => self.is_calculator(),
+            MenuAction::Mode(_)
+            | MenuAction::Shortcuts
+            | MenuAction::About
+            | MenuAction::CloseWindow
+            | MenuAction::Quit => true,
+        }
+    }
+
+    /// Ctrl+F: the list of sheets in the notepad, the history beside a keypad.
+    fn search(&mut self) -> Task<Message> {
+        if self.mode() == Mode::Notepad {
+            if self.content_w() < padview::SHEETS_W {
+                self.set_drawer(Some(Drawer::Sheets));
+            }
+            self.sheet_searching = true;
+            return widget::text_input::focus(widget::Id::new(SHEET_SEARCH));
+        }
+        if !self.history_shown() {
+            let shown = self.on_menu(MenuAction::ToggleHistory);
+            let focus = self.search();
+            return Task::batch([shown, focus]);
+        }
+        self.search_open = true;
+        widget::text_input::focus(widget::Id::new(HISTORY_SEARCH))
+    }
+
+    /// Escape in a search: the first press empties it, the next closes it. None when there is no search.
+    fn escape_search(&mut self) -> Option<Task<Message>> {
+        let focus = |id: &'static str| widget::text_input::focus(widget::Id::new(id));
+        if self.mode() == Mode::Notepad {
+            if !self.sheet_query.is_empty() {
+                self.sheet_query.clear();
+                return Some(focus(SHEET_SEARCH));
+            }
+            if std::mem::take(&mut self.sheet_searching) && self.drawer.is_none() {
+                return Some(self.focus_task());
+            }
+        } else if self.search_open && self.history_shown() {
+            if !self.history_query.is_empty() {
+                self.history_query.clear();
+                return Some(focus(HISTORY_SEARCH));
+            }
+            self.search_open = false;
+            return Some(self.focus_task());
+        }
+        None
+    }
+
     fn on_menu(&mut self, a: MenuAction) -> Task<Message> {
         match a {
             MenuAction::CopyResult => return self.copy_shown_result(),
             MenuAction::CopyExpression => return self.copy_shown_expression(),
+            MenuAction::Undo => return self.undo(),
+            MenuAction::Redo => return self.redo(),
+            // These are for the sheets and for what can be searched.
+            a if !self.enabled(a) => {}
+            MenuAction::Search => return self.search(),
+            MenuAction::Rename => return self.update_inner(Message::AskRenameSheet),
+            MenuAction::Pin => return self.update_inner(Message::SheetPin),
+            MenuAction::Delete => return self.update_inner(Message::DeleteSheet),
             MenuAction::Clear => self.clear_line(),
             MenuAction::ClearHistory => return self.clear_history(),
             MenuAction::Swap if self.mode() == Mode::Converter => {

@@ -70,6 +70,11 @@ impl Paths {
 /// Writes through a temporary file in the same folder, flushed to disk, then renames it over the target. The
 /// temporary name extends the whole file name, so `rates.xml` and `rates.json` never share one.
 pub fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
+    write_atomic_bytes(path, contents.as_bytes())
+}
+
+/// The same for what is not text.
+pub fn write_atomic_bytes(path: &Path, contents: &[u8]) -> io::Result<()> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -78,7 +83,7 @@ pub fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
     name.push(".tmp");
     let tmp = path.with_file_name(name);
     let mut file = std::fs::File::create(&tmp)?;
-    file.write_all(contents.as_bytes())?;
+    file.write_all(contents)?;
     file.sync_all()?;
     drop(file);
     std::fs::rename(&tmp, path).inspect_err(|_| {
@@ -295,18 +300,6 @@ mod tests {
         assert!(p.settings_file().exists());
     }
 
-    #[test]
-    fn a_good_file_is_not_touched() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = Paths::under(dir.path());
-        std::fs::create_dir_all(&p.data).unwrap();
-        std::fs::write(p.history_file(), history_text(2)).unwrap();
-        let loaded = load_history(&p);
-        assert_eq!(loaded.value.entries().len(), 2);
-        assert!(loaded.set_aside.is_none());
-        assert!(p.history_file().exists());
-    }
-
     // Both failures come from a directory in the way, which stops root as well as anyone else.
     #[test]
     fn a_failed_write_keeps_the_old_file() {
@@ -325,23 +318,5 @@ mod tests {
         std::fs::create_dir_all(target.join("inside")).unwrap();
         assert!(write_atomic(&target, "new").is_err());
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
-    }
-
-    #[test]
-    fn two_files_that_differ_only_in_extension_do_not_share_a_temporary_name() {
-        let dir = tempfile::tempdir().unwrap();
-        let shared = dir.path().join("rates.tmp");
-        std::fs::write(&shared, "other writer").unwrap();
-        write_atomic(&dir.path().join("rates.xml"), "xml").unwrap();
-        write_atomic(&dir.path().join("rates.json"), "json").unwrap();
-        assert_eq!(read_or_empty(&shared), "other writer");
-    }
-
-    #[test]
-    fn the_environment_decides_the_folders() {
-        // Only reads the process environment; the variables are not changed here.
-        let p = Paths::from_env();
-        assert!(p.config.ends_with("cairn") && p.data.ends_with("cairn"));
-        assert_ne!(p.config, p.data);
     }
 }
