@@ -29,16 +29,19 @@ impl App {
         match sheets::write(&self.paths.sheets, &name, &self.sheet.text()) {
             Ok(()) => {
                 self.pad_dirty = false;
-                self.pad_save_failed = false;
+                if std::mem::replace(&mut self.pad_save_failed, false) {
+                    cosmic_ext_log::info!("notepad-saved-again", "The notepad is saved again");
+                }
                 self.sheet_list = sheets::list(&self.paths.sheets);
             }
             Err(e) => {
-                self.pad_save_failed = true;
-                say!(
-                    "{} could not save the notepad: {:?}",
-                    crate::clock(),
-                    e.kind()
-                );
+                if !std::mem::replace(&mut self.pad_save_failed, true) {
+                    cosmic_ext_log::error!(
+                        "notepad-save-failed",
+                        "The notepad could not be saved: {:?}",
+                        e.kind()
+                    );
+                }
             }
         }
     }
@@ -113,7 +116,11 @@ impl App {
             }
             Err(SheetError::Io(e)) => {
                 self.dialog = None;
-                say!("{} could not rename: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!(
+                    "rename-failed",
+                    "The sheet could not be renamed: {:?}",
+                    e.kind()
+                );
             }
         }
     }
@@ -122,14 +129,14 @@ impl App {
 /// The sheets folder ready to use: the first version's single sheet moved in, a sheet to open chosen or made.
 pub(crate) fn open_sheets(paths: &Paths, settings: &Settings) -> (String, Vec<SheetInfo>) {
     match sheets::migrate(&paths.legacy_notepad_file(), &paths.sheets, "Notepad") {
-        Ok(Some(name)) => say!(
-            "{} moved the first sheet into the sheets folder as {name:?}",
-            crate::clock()
+        Ok(Some(_)) => cosmic_ext_log::info!(
+            "sheet-moved",
+            "Moved the first sheet into the sheets folder"
         ),
         Ok(None) => {}
-        Err(e) => say!(
-            "{} could not move the first sheet: {:?}",
-            crate::clock(),
+        Err(e) => cosmic_ext_log::warning!(
+            "sheet-move-failed",
+            "The first sheet could not be moved: {:?}",
             e.kind()
         ),
     }

@@ -96,7 +96,11 @@ impl App {
                     widget::text_input::focus(self.pad_id.clone())
                 }
                 Err(e) => {
-                    say!("{} could not make a sheet: {:?}", crate::clock(), e.kind());
+                    cosmic_ext_log::error!(
+                        "sheet-failed",
+                        "A sheet could not be made: {:?}",
+                        e.kind()
+                    );
                     Task::none()
                 }
             },

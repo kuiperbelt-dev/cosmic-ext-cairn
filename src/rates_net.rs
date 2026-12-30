@@ -1,11 +1,15 @@
 //! Downloading the rates file. The only network code in the app: one GET of the ECB's daily file.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cairn_core::rates::{self, ECB_URL, MAX_BYTES};
 use cairn_core::store::Paths;
 use calc_engine::Rates;
+
+/// Whether the last download failed, so that the log says it once.
+static FAILING: AtomicBool = AtomicBool::new(false);
 
 /// Set this variable to keep the app from touching the network (tests do).
 pub const OFFLINE_VAR: &str = "CAIRN_OFFLINE";
@@ -54,12 +58,17 @@ pub fn refresh_blocking(
     };
     match outcome {
         rates::Outcome::Updated(r) => {
-            say!("{} rates updated to {}", crate::clock(), r.date());
+            if FAILING.swap(false, Ordering::Relaxed) {
+                cosmic_ext_log::info!("rates-back", "The exchange rates are updated again");
+            }
+            cosmic_ext_log::debug!("rates", "rates updated to {}", r.date());
             Ok(Some(r))
         }
         rates::Outcome::NotDue => Ok(None),
-        rates::Outcome::Failed(why) => {
-            say!("{} rates not updated: {why}", crate::clock());
+        rates::Outcome::Failed(_) => {
+            if !FAILING.swap(true, Ordering::Relaxed) {
+                cosmic_ext_log::warning!("rates-failed", "The exchange rates could not be updated");
+            };
             Err(Failed)
         }
     }

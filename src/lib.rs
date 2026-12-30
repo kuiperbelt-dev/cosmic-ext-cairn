@@ -37,11 +37,6 @@ pub const APP_NAME: &str = "Cairn";
 /// none.
 pub const APP_ID: &str = "dev.kuiperbelt.Cairn";
 
-/// Local time of day with milliseconds, for log lines.
-pub fn clock() -> String {
-    chrono::Local::now().format("%H:%M:%S%.3f").to_string()
-}
-
 /// Whether the desktop's dates (LC_TIME) put the month before the day.
 pub fn month_first() -> bool {
     // SAFETY: the locale object is made, read and freed here, and the text is copied before it is freed.
@@ -95,16 +90,6 @@ pub fn closing_ends_app(
 /// while the toolkit's own Wayland thread may still be destroying its popups and cursors on it, which crashes.
 pub fn leave() -> ! {
     std::process::exit(0)
-}
-
-/// Replaces the default panic output with the time and place only.
-pub fn install_panic_hook() {
-    std::panic::set_hook(Box::new(|info| {
-        match info.location() {
-            Some(l) => say!("{} panic at {}:{}", clock(), l.file(), l.line()),
-            None => say!("{} panic at an unknown place", clock()),
-        };
-    }));
 }
 
 /// A started app over an empty home of its own, shared by the tests that need one.

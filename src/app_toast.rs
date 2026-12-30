@@ -172,7 +172,7 @@ impl App {
         let ticket = match undo::delete_sheet(&self.paths, &name, pinned) {
             Ok(t) => t,
             Err(e) => {
-                say!("{} could not delete: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!("delete-failed", "Deleting did not work: {:?}", e.kind());
                 return self.say(Notice::Info);
             }
         };
@@ -204,9 +204,9 @@ impl App {
                 self.say(Notice::Undo { ticket, made: None })
             }
             Err(e) => {
-                say!(
-                    "{} could not clear the history: {:?}",
-                    crate::clock(),
+                cosmic_ext_log::error!(
+                    "history-clear-failed",
+                    "The history could not be cleared: {:?}",
                     e.kind()
                 );
                 self.say(Notice::Info)
@@ -231,7 +231,7 @@ impl App {
                 self.say(Notice::Undo { ticket, made: None })
             }
             Err(e) => {
-                say!("{} could not remove: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!("remove-failed", "Removing did not work: {:?}", e.kind());
                 self.say(Notice::Info)
             }
         }
@@ -274,7 +274,7 @@ impl App {
                 }
             }
             Err(e) => {
-                say!("{} could not undo: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!("undo-failed", "Undo did not work: {:?}", e.kind());
                 return Task::none();
             }
         }
@@ -309,7 +309,7 @@ impl App {
                 self.go(Then::OpenSheet(name))
             }
             Err(e) => {
-                say!("{} could not undo: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!("undo-failed", "Undo did not work: {:?}", e.kind());
                 Task::none()
             }
         }

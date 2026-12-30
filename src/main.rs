@@ -9,7 +9,11 @@ use cosmic_ext_cairn::app::{App, DEFAULT_SIZE, Flags};
 const USAGE: &str = "usage: cosmic-ext-cairn\n       cosmic-ext-cairn --version | --help";
 
 fn main() {
-    cosmic_ext_cairn::install_panic_hook();
+    if std::env::args_os().len() > 1 {
+        cosmic_ext_log::start_quietly("cosmic-ext-cairn", env!("CARGO_PKG_VERSION"));
+    } else {
+        cosmic_ext_log::start("cosmic-ext-cairn", env!("CARGO_PKG_VERSION"));
+    }
     let args: Vec<String> = match std::env::args_os()
         .skip(1)
         .map(|a| a.into_string())
@@ -43,8 +47,8 @@ fn main() {
                 .min_width(360.0)
                 .min_height(480.0),
         );
-    if let Err(e) = cosmic::app::run_single_instance::<App>(settings, Flags) {
-        say!("{} the window stopped: {e}", cosmic_ext_cairn::clock());
+    if cosmic::app::run_single_instance::<App>(settings, Flags).is_err() {
+        cosmic_ext_log::error!("window-stopped", "The window stopped on a fault");
         std::process::exit(1);
     }
 }

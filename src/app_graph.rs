@@ -29,9 +29,7 @@ impl App {
                     self.graph_changed();
                 }
             }
-            Message::GraphPicked(kind, x, y) => {
-                say!("{} picked {kind} at x={x:.6} y={y:.6}", crate::clock());
-            }
+            Message::GraphPicked(kind, x, y) => trace_pick(kind, x, y),
             Message::GraphPan(dx, dy) => {
                 self.graph_edit.view_moved();
                 self.graph.view.pan(dx, dy);
@@ -62,15 +60,18 @@ impl App {
         match store::save_graph(&self.paths, &self.graph) {
             Ok(()) => {
                 self.graph_dirty = false;
-                self.graph_save_failed = false;
+                if std::mem::replace(&mut self.graph_save_failed, false) {
+                    cosmic_ext_log::info!("graph-saved-again", "The graph is saved again");
+                }
             }
             Err(e) => {
-                self.graph_save_failed = true;
-                say!(
-                    "{} could not save the graph: {:?}",
-                    crate::clock(),
-                    e.kind()
-                );
+                if !std::mem::replace(&mut self.graph_save_failed, true) {
+                    cosmic_ext_log::error!(
+                        "graph-save-failed",
+                        "The graph could not be saved: {:?}",
+                        e.kind()
+                    );
+                }
             }
         }
     }
@@ -103,5 +104,12 @@ impl App {
     pub(crate) fn graph_changed(&mut self) {
         self.check_graph();
         self.graph_dirty = true;
+    }
+}
+
+/// The point comes from the user's own functions, so it is printed for the checks only, never logged.
+fn trace_pick(kind: &str, x: f64, y: f64) {
+    if std::env::var_os("CAIRN_PERF").is_some() {
+        say!("picked {kind} at x={x:.6} y={y:.6}");
     }
 }

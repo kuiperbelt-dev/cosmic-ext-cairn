@@ -994,11 +994,12 @@ dependencies = [
 
 [[package]]
 name = "cosmic-ext-cairn"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "cairn-core",
  "calc-engine",
  "chrono",
+ "cosmic-ext-log",
  "cosmic-ext-parts",
  "cosmic-keylabel",
  "i18n-embed",
@@ -1010,6 +1011,10 @@ dependencies = [
  "tokio",
  "ureq",
 ]
+
+[[package]]
+name = "cosmic-ext-log"
+version = "0.1.0"
 
 [[package]]
 name = "cosmic-ext-new-id"

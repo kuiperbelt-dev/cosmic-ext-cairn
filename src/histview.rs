@@ -39,6 +39,9 @@ pub fn pane(app: &App) -> Element<'_, Message> {
         .into()
 }
 
+/// A line of the tape is a button, so no lower than 24.
+pub(crate) const TAPE_ROW_H: f32 = 24.0;
+
 /// The last two entries, oldest first, for the narrow layout's tape above the display.
 pub fn tape(app: &App) -> Element<'_, Message> {
     let sp = theme::spacing();
@@ -53,11 +56,14 @@ pub fn tape(app: &App) -> Element<'_, Message> {
             button::custom(
                 row::with_capacity(2)
                     .spacing(sp.space_s)
+                    .align_y(Alignment::Center)
+                    .height(Length::Fill)
                     .push(one_line(text::caption(e.expr.clone())).width(Length::Fill))
                     .push(text::body(written(&e.result))),
             )
             .padding(0)
             .width(Length::Fill)
+            .height(Length::Fixed(TAPE_ROW_H))
             .class(theme::Button::Text)
             .on_press(Message::HistoryUseResult(i)),
         );

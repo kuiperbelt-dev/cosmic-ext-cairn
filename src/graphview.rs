@@ -148,14 +148,14 @@ impl Plot<'_> {
         *state.key.borrow_mut() = Some(key);
         state.cache.clear();
         if perf_logging() {
-            say!(
-                "{} plot sampled in {:.3} ms",
-                crate::clock(),
+            cosmic_ext_log::debug!(
+                "plot-timing",
+                "plot sampled in {:.3} ms",
                 sampled_in.as_secs_f64() * 1000.0
             );
-            say!(
-                "{} points found in {:.3} ms",
-                crate::clock(),
+            cosmic_ext_log::debug!(
+                "plot-timing",
+                "points found in {:.3} ms",
                 (started.elapsed() - sampled_in).as_secs_f64() * 1000.0
             );
         }
@@ -306,9 +306,9 @@ impl canvas::Program<Message, Theme> for Plot<'_> {
         let mut top = Frame::new(renderer, bounds.size());
         self.draw_readout(&mut top, theme, size, state);
         if perf_logging() {
-            say!(
-                "{} plot drawn in {:.3} ms",
-                crate::clock(),
+            cosmic_ext_log::debug!(
+                "plot-timing",
+                "plot drawn in {:.3} ms",
                 started.elapsed().as_secs_f64() * 1000.0
             );
         }

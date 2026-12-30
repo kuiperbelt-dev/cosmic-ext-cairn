@@ -25,6 +25,11 @@ const MENU_W: u16 = 260;
 /// Narrowest the History pane gets; wider windows give it the room the keypad cannot use.
 const HISTORY_W: f32 = 300.0;
 
+/// The header is 32 px high at every density, which a stock icon button's padding overflows at spacious.
+fn header_icon<'a>(name: &'static str) -> button::IconButton<'a, Message> {
+    button::icon(icon::from_name(name)).padding(theme::spacing().space_xxs.min(8))
+}
+
 pub fn header_start(app: &App) -> Vec<Element<'_, Message>> {
     let settings = app.calc.settings();
     let item = |a: MenuAction| {
@@ -114,9 +119,7 @@ fn folded_menu<'a>(
         }
         entries.extend(items);
     }
-    let root = button::icon(icon::from_name("open-menu-symbolic"))
-        .padding([4, 12])
-        .class(theme::Button::MenuRoot);
+    let root = header_icon("open-menu-symbolic").class(theme::Button::MenuRoot);
     let bar = menu::bar(vec![Tree::with_children(
         Element::from(root),
         menu::items(app.menu_keybinds(), entries),
@@ -135,7 +138,7 @@ pub fn header_end(app: &App) -> Vec<Element<'_, Message>> {
     }
     let open = app.history_shown();
     vec![
-        button::icon(icon::from_name("document-open-recent-symbolic"))
+        header_icon("document-open-recent-symbolic")
             .class(if open {
                 theme::Button::Suggested
             } else {
@@ -354,7 +357,7 @@ fn display_reserve_compact(sp: Spacing) -> f32 {
 const READOUT_H: f32 = 58.0;
 
 /// The height of the two-line tape above a narrow window's display.
-const TAPE_H: f32 = 36.0;
+const TAPE_H: f32 = 2.0 * histview::TAPE_ROW_H;
 
 /// The narrowest column that takes the scientific options on one line: the labels, the sides of six buttons and the
 /// gaps.
@@ -698,7 +701,7 @@ fn memory_key<'a>(
     if roomy {
         sized(b, sp)
     } else {
-        b.height(Length::Fixed(f32::from(sp.space_m)))
+        b.height(Length::Fixed(f32::from(sp.space_m.max(24))))
             .padding([0, sp.space_xxs])
     }
 }

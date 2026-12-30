@@ -203,9 +203,9 @@ impl Application for App {
         // Before anything is read: what an earlier run deleted and never finished deleting comes back.
         let recovered = undo::recover(&paths);
         for kind in recovered.failed {
-            say!(
-                "{} could not put a deleted item back: {kind:?}",
-                crate::clock()
+            cosmic_ext_log::warning!(
+                "undo-recover-failed",
+                "A deleted item could not be put back: {kind:?}"
             );
         }
         let mut set_aside = recovered.set_aside;
@@ -323,7 +323,7 @@ impl Application for App {
         app.refresh_spans();
         app.sync_graph_params();
         app.check_graph();
-        say!("{} started in {:?} mode", crate::clock(), settings.mode);
+        cosmic_ext_log::debug!("mode", "started in {:?} mode", settings.mode);
         // The window does not exist yet: focus the entry once it does.
         let focus = Task::future(async {
             tokio::time::sleep(Duration::from_millis(150)).await;
@@ -525,7 +525,11 @@ impl App {
 
     pub(crate) fn save_settings(&self) {
         if let Err(e) = store::save_settings(&self.paths, self.calc.settings()) {
-            say!("{} could not save settings: {:?}", crate::clock(), e.kind());
+            cosmic_ext_log::error!(
+                "settings-save-failed",
+                "The settings could not be saved: {:?}",
+                e.kind()
+            );
         }
     }
 
@@ -533,7 +537,11 @@ impl App {
     pub(crate) fn save_history(&self) -> bool {
         store::save_history(&self.paths, &self.calc.history)
             .inspect_err(|e| {
-                say!("{} could not save history: {:?}", crate::clock(), e.kind());
+                cosmic_ext_log::error!(
+                    "history-save-failed",
+                    "The history could not be saved: {:?}",
+                    e.kind()
+                );
             })
             .is_ok()
     }
@@ -996,6 +1004,10 @@ pub(crate) fn open_url(url: &str) {
         Ok(mut child) => {
             std::thread::spawn(move || child.wait());
         }
-        Err(e) => say!("{} could not open the link: {:?}", crate::clock(), e.kind()),
+        Err(e) => cosmic_ext_log::error!(
+            "link-failed",
+            "The link could not be opened: {:?}",
+            e.kind()
+        ),
     }
 }

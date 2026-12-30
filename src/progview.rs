@@ -140,7 +140,11 @@ fn display_height(app: &App, sp: Spacing, roomy: bool) -> f32 {
     let bin_lines = (app.prog.word().size.bits() as usize).div_ceil(bin_per_line(app));
     let xxxs = f32::from(sp.space_xxxs);
     let around = if roomy { sp.space_s } else { sp.space_xxs };
-    let rows = if roomy { 11.0 * xxxs } else { 0.0 };
+    let rows = if roomy {
+        11.0 * xxxs
+    } else {
+        (BASES.len() as u16 * 2 * (sp.space_xxxs / 2)).into()
+    };
     2.0 * f32::from(around)
         + ENTRY_LINE
         + 2.0 * f32::from(sp.space_xxs)
@@ -189,7 +193,15 @@ fn display(app: &App, roomy: bool) -> Element<'_, Message> {
             );
         bases = bases.push(
             button::custom(face)
-                .padding([if roomy { sp.space_xxxs } else { 0 }, sp.space_xs])
+                // Half a step where the window is short, so that a line is still 24 high.
+                .padding([
+                    if roomy {
+                        sp.space_xxxs
+                    } else {
+                        sp.space_xxxs / 2
+                    },
+                    sp.space_xs,
+                ])
                 .width(Length::Fill)
                 .class(if choice == chosen {
                     theme::Button::Standard
