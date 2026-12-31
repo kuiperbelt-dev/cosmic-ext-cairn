@@ -2,13 +2,13 @@
 
 # Cairn
 
-A step up from your super basic calculator. Work out a budget or a recipe line by line, and change a number later without starting over. Graph a function if that's what you need.
+A calculator and notepad in one. Work line by line and change any number later, plot functions, and convert units and currencies. Has scientific and programmer modes.
 
 [Manual](docs/MANUAL.md) · [kuiperbelt.dev/cairn](https://kuiperbelt.dev/cairn/) · [What's new](CHANGELOG.md)
 
 ![A notepad sheet with a result at the right of each line](docs/images/notepad.png)
 
-There's a normal keypad too, a scientific one, a programmer mode with hexadecimal and binary, and a converter for units and currencies.
+There's a normal keypad too, and the programmer mode has hexadecimal and binary.
 
 ## Install
 
