@@ -1,33 +1,29 @@
-<img src="res/dev.kuiperbelt.Cairn.svg" alt="" width="96" align="right">
+<img src="https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-cairn/main/res/dev.kuiperbelt.Cairn.svg" alt="" width="96" align="right">
 
 # Cairn
 
 A calculator and notepad in one. Work line by line and change any number later, plot functions, and convert units and currencies. Has scientific and programmer modes.
 
-[Manual](docs/MANUAL.md) · [kuiperbelt.dev/cairn](https://kuiperbelt.dev/cairn/) · [What's new](CHANGELOG.md)
+[Manual](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/blob/main/docs/MANUAL.md) · [kuiperbelt.dev/cairn](https://kuiperbelt.dev/cairn/) · [What's new](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/blob/main/CHANGELOG.md)
 
-![A notepad sheet with a result at the right of each line](docs/images/notepad.png)
+![A notepad sheet with a result at the right of each line](https://raw.githubusercontent.com/kuiperbelt-dev/cosmic-ext-cairn/main/docs/images/notepad.png)
 
 There's a normal keypad too, and the programmer mode has hexadecimal and binary.
 
 ## Install
 
-Add my package source once, and you get updates with the rest of your system:
+For Pop!_OS, Ubuntu 24.04 or newer, Debian 13, and Fedora 44 and 45, on 64-bit Intel and AMD processors. Cairn is made for COSMIC.
+
+On Pop!_OS, Ubuntu and Debian, add my package source once, and you get updates with the rest of your system:
 
 ```sh
-curl -LO https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
+wget https://apt.kuiperbelt.dev/kuiperbelt-archive.deb
 sudo apt install ./kuiperbelt-archive.deb
 sudo apt update
 sudo apt install cosmic-ext-cairn
 ```
 
 After that all my apps are in COSMIC Store too.
-
-If you'd rather not add it, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/releases), open a terminal in the folder it's in, and run:
-
-```sh
-sudo apt install ./cosmic-ext-cairn_*_amd64.deb
-```
 
 On Fedora:
 
@@ -37,7 +33,7 @@ sudo curl -Lo /etc/yum.repos.d/kuiperbelt.repo \
 sudo dnf install cosmic-ext-cairn
 ```
 
-It's for Pop!_OS, Ubuntu 24.04 or newer, Debian 13, and Fedora 44 and 45, on 64-bit Intel and AMD processors. Cairn is made for COSMIC.
+To install without the package source, download the `.deb` from the [releases page](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/releases), open a terminal in that folder and run `sudo apt install ./cosmic-ext-cairn_*_amd64.deb`. The Fedora `.rpm` is on the same page.
 
 ## First steps
 
@@ -91,26 +87,17 @@ just build-release
 sudo just install
 ```
 
-`tools/build-deb.sh` makes the `.deb`. Run it on Ubuntu 24.04 with Rust installed; it gets the rest with `apt`.
-
-The math is in a library of its own, [calc-engine](https://github.com/kuiperbelt-dev/calc-engine). To change both at once, put this in a `.cargo/config.toml` in the folder that holds both checkouts:
-
-```toml
-[patch."https://github.com/kuiperbelt-dev/calc-engine"]
-calc-engine = { path = "calc-engine/crates/calc-engine" }
-```
-
-Cargo then rewrites `Cargo.lock`. Don't commit that change.
+The math is in a library of its own, [calc-engine](https://github.com/kuiperbelt-dev/calc-engine). Its README says [how to change both at once](https://github.com/kuiperbelt-dev/calc-engine#change-it-along-with-your-program).
 
 ## Feedback and contributing
 
 My apps don't phone home, so I only know what you tell me. What broke, what's missing, what gets on your nerves? [Send feedback](https://kuiperbelt.dev/feedback/) or open an [issue](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/issues). Tell me if you like something, too.
 
-If you like to tinker, it's all here. Take Cairn apart, build your own version, send me a pull request. [docs/DESIGN.md](docs/DESIGN.md) explains how it works inside.
+If you like to tinker, it's all here. Take Cairn apart, build your own version, send me a pull request. [docs/DESIGN.md](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/blob/main/docs/DESIGN.md) explains how it works inside.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). The package includes some GPL-3.0-only code from COSMIC, so the package as a whole is GPL-3.0. [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) lists everything built into it.
+[GPL-3.0-or-later](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/blob/main/LICENSE). The package includes some GPL-3.0-only code from COSMIC, so the package as a whole is GPL-3.0. [THIRD-PARTY-LICENSES.md](https://github.com/kuiperbelt-dev/cosmic-ext-cairn/blob/main/THIRD-PARTY-LICENSES.md) lists everything built into it.
 
 COSMIC is a trademark of System76, Inc. Cairn is an independent project and is not affiliated with or endorsed by System76.
 
