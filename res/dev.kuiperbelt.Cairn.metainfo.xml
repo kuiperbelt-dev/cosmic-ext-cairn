@@ -77,6 +77,13 @@
   </provides>
 
   <releases>
+    <release version="0.2.0" date="2027-01-01">
+      <description>
+        <ul>
+          <li>Two currencies without an amount give the exchange rate for 1, to five digits: usd to eur, usd eur or yen to dollars</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.6" date="2026-12-30">
       <description>
         <ul>

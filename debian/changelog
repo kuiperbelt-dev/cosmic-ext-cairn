@@ -1,3 +1,10 @@
+cosmic-ext-cairn (0.2.0) unstable; urgency=medium
+
+  * Two currencies without an amount give the exchange rate for 1, to
+    five digits: usd to eur, usd eur or yen to dollars.
+
+ -- Preston Brown <7024735+prestonbrown@users.noreply.github.com>  Fri, 01 Jan 2027 20:31:24 -0500
+
 cosmic-ext-cairn (0.1.6) unstable; urgency=medium
 
   * Buttons and spacing follow the density set in COSMIC.

@@ -1,6 +1,6 @@
 [package]
 name = "cosmic-ext-cairn"
-version = "0.1.6"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Calculator for the COSMIC desktop"
@@ -9,7 +9,7 @@ description = "Calculator for the COSMIC desktop"
 members = [".", "crates/cairn-core", "crates/cosmic-keylabel"]
 
 [workspace.dependencies]
-calc-engine = { git = "https://github.com/kuiperbelt-dev/calc-engine", tag = "v0.1.4" }
+calc-engine = { git = "https://github.com/kuiperbelt-dev/calc-engine", tag = "v0.1.5" }
 
 [dependencies]
 cairn-core = { path = "crates/cairn-core" }

@@ -33,6 +33,7 @@ Type an expression, or click the keys. The result shows as you type. Press Enter
 
 - Type an operator right after Enter to continue from the answer. `ans` is the last answer.
 - You can write units, percent and currencies: `5 mi to km`, `80 + 15%`, `$12 * 3`.
+- Two currencies without an amount give the exchange rate for 1: `usd to eur`, `yen to dollars`.
 - **Exact** shows fractions and every digit of whole numbers: `1/3` stays `1/3`.
 - **M+** and **M−** add the result to the memory or subtract it, **MR** types the memory into the entry, **MC**
   clears it.

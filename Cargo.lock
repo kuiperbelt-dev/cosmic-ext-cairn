@@ -675,8 +675,8 @@ dependencies = [
 
 [[package]]
 name = "calc-engine"
-version = "0.1.4"
-source = "git+https://github.com/kuiperbelt-dev/calc-engine?tag=v0.1.4#90865e4d42d33edcc25c79edab8d1451d75650f2"
+version = "0.1.5"
+source = "git+https://github.com/kuiperbelt-dev/calc-engine?tag=v0.1.5#395c557c432d7728c6af72cf3d43191605d85e09"
 dependencies = [
  "chrono",
  "fend-core",
@@ -994,7 +994,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-ext-cairn"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "cairn-core",
  "calc-engine",

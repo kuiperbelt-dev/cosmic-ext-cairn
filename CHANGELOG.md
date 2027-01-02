@@ -1,5 +1,10 @@
 # Cairn changelog
 
+## 0.2.0 (2027-01-01)
+
+- Two currencies without an amount give the exchange rate for 1, to five digits: `usd to eur`, `usd eur` or
+  `yen to dollars`.
+
 ## 0.1.6 (2026-12-30)
 
 - Buttons and spacing follow the density set in COSMIC.
